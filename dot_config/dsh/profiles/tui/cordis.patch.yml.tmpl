@@ -38,9 +38,27 @@
             - TIMEOUT
             - TRANSPORT
             - STREAM_CLOSED
-      # 智谱使用内置模型目录，仅指定凭据引用。
+      # GLM-5.4 尚未进入内置目录：补齐新模型能力，仅保留 5.4、5.3、5.3-Flash。
+      # Coding Plan 推荐 512000 上下文（模型支持 1M），最大输出 128K。
+      # https://docs.bigmodel.cn/cn/coding-plan/latest-model
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
+        models:
+          - id: glm-5.4
+            name: GLM-5.4
+            contextWindow: 512000
+            maxTokens: 131072
+            input: [text, image]
+            reasoningEfforts:
+              low: low
+              high: high
+              max: max
+            compat:
+              thinkingFormat: zai
+              supportsReasoningEffort: true
+              supportsStrictMode: true
+          - id: glm-5.3
+          - id: glm-5.3-flash
       # traex_bridge：本机 Trae→OpenAI 网关（127.0.0.1:8317，openai-responses），
       # pi-ai 目录没有这些模型，整段手写；maxTokens 显式声明防 32768 截断。
       traex:
