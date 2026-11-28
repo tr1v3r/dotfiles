@@ -16,7 +16,6 @@
         "@tr1v3r/dsh-ltm",
         "dsh-quote-followup",
         "dsh-context",
-        "@deepseek-ai/dsh-experimental-agent-team-profile",
         "@deepseek-ai/dsh-experimental-auto-review",
         "@tr1v3r/dsh-proxy"
       ]
