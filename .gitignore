@@ -8,3 +8,11 @@ __pycache__/
 .codegraph/
 .pnpm-store/
 .agent-teams/
+
+# Kitty sessions are machine-local/private by default.
+# Only sanitized sessions named public-<name>.kitty-session may be tracked.
+# Keep the directory visible so this allowlist can override the file rule.
+/dot_config/kitty/sessions/*.kitty-session
+/dot_config/kitty/sessions/*.kitty_session
+/dot_config/kitty/sessions/*.session
+!/dot_config/kitty/sessions/public-*.kitty-session
