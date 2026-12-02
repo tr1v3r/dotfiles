@@ -32,6 +32,27 @@
     providers:
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
+        # 桌面 app.asar 自带 pi-ai 1.3.0，zai-coding-cn 目录只到 glm-5.3 系，没有 glm-5.4；
+        # models 整体替换目录（与 TUI profile 同值），目录已有的 glm-5.3 系只写 id 继承元数据。
+        models:
+          - id: glm-5.4
+            name: GLM-5.4
+            contextWindow: 512000
+            maxTokens: 131072
+            input:
+              - text
+              - image
+            reasoningEfforts:
+              low: low
+              high: high
+              max: max
+            compat:
+              thinkingFormat: zai
+              supportsReasoningEffort: true
+              supportsStrictMode: true
+          - id: glm-5.3
+          - id: glm-5.3-flash
+          - id: glm-4.6v
       # models 必须是对象数组（schema: z.array(z.object({ id: ... }))）：
       # 纯字符串会让整个 llm-pi-ai 分节校验失败 → 全部 pi-ai 路由一起消失。
       # 另：声明 models 是整体替换，目录里其它 codex 模型不再出现在选择器里。
