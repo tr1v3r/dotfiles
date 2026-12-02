@@ -53,64 +53,48 @@
           - id: glm-5.3
           - id: glm-5.3-flash
           - id: glm-4.6v
-      # models 必须是对象数组（schema: z.array(z.object({ id: ... }))）：
-      # 纯字符串会让整个 llm-pi-ai 分节校验失败 → 全部 pi-ai 路由一起消失。
-      # 另：声明 models 是整体替换，目录里其它 codex 模型不再出现在选择器里。
+      # models 是对象数组、整体替换目录；已收录模型继承 pi-ai 1.3.0 元数据。
+      # 只保留 GPT-6 及更新的系列，GPT-5.x 不再出现在选择器。
+      # 新模型容量采用 2026-12-02 Codex 目录的默认预算，而非公开 API 的 1.05M。
+      # GPT-6.2 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.2-sol
+      # https://developers.openai.com/api/docs/models/gpt-6.2-astra
+      # DSH 0.2.2-rc.5 暂不支持 ultra；不提供 off（6.2 拒绝 none）。
       openai-codex:
         models:
-          # 桌面内置目录（pi-ai 0.85.1）已有：只写 id，其余元数据自动继承
-          - id: gpt-6-astra
-          - id: gpt-5.6-sol
-            reasoningEfforts:
-              minimal: low
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: &codex-efforts
               low: low
               medium: medium
               high: high
               xhigh: xhigh
               max: max
-          # 0.87.1 才收录，0.85.1 目录没有：必须整段手写，否则落兜底 262144/32768
-          - id: gpt-6-luna
-            name: GPT-6 Luna
+          - id: gpt-6.2-astra
+            name: GPT-6.2 Astra
+            api: openai-codex-responses
             contextWindow: 272000
             maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
-          - id: gpt-6-sol
-            name: GPT-6 Sol
-            contextWindow: 272000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6.1-terra
+            name: GPT-6.1 Terra
+            api: openai-codex-responses
+            contextWindow: 500000
             maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
           - id: gpt-6.1-sol
-            name: GPT-6.1 Sol
-            contextWindow: 272000
-            maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-astra
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-sol
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-luna
+            reasoningEfforts: *codex-efforts
       traex:
         apiKeyEnv: TRAEX_BRIDGE_API_KEY
         displayName: TraeX Bridge

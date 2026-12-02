@@ -111,21 +111,23 @@ TUI 树里同时存在三个 LLM 适配器：
    profile 的 entry 层 `providers` 字典（settings 同名分节按 provider 合并）。
    注册是**整批 all-or-nothing**：任一路由与已有注册冲突，整批被拒（保留旧注册）。
 3. **`dsh-tui-auth`**（`@deepseek-harness-tui/dsh-tui/oauth`，**第三方**，见下）— 启用，
-   `providers` 显式限定为 `openai-codex` / `anthropic`，提供 TUI 内的 `/auth` 登录入口。
+   `providers` 显式仅限定为 `anthropic`，提供 TUI 内的 Claude `/auth` 登录入口。
 
-### 订阅路由归属（2026-11-18 按 provider 共存）
+### 订阅路由归属（2026-12-02 按 provider 共存）
 
-TUI 的 Codex / Claude 订阅由 `dsh-tui-auth` 注册；Copilot、zai 与 traex 由官方
-`llm-pi-ai` 注册。xAI 在两边均未声明，保持关闭。DeepSeek 原生账号与 API Key
+TUI 的 Claude 订阅由 `dsh-tui-auth` 注册；Codex、Copilot、zai 与 traex 由官方
+`llm-pi-ai` 注册。Codex 已经用户确认切回官方适配器：第三方插件的 `modelOverrides`
+只允许更改已收录模型容量，不能添加 GPT-6.2。xAI 在两边均未声明，保持关闭。
+DeepSeek 原生账号与 API Key
 路由仍由 DSH 官方服务管理；TUI 的 `/auth login deepseek-account` 委托官方账号服务。
 
 - 两边的 `providers` 必须互不重叠，包括 settings 或 home 级 patch 追加的路由。
   TUI 0.19.0 逐条注册并记录同名冲突；官方适配器批量更新时遇到冲突会拒绝整批，
   因此不要依赖加载顺序决定路由归属，也不要把两边都声明同一路由作为回退机制。
-- TUI 内用 `/auth login openai-codex` / `/auth login anthropic` 登录，其凭据存
-  `$DSH_HOME/dsh-auth/credentials.json`。官方认证记录存 `.credentials.yaml` 的
-  `llm-pi-ai/<provider>`；两套存储格式不同，不迁移、不做软链接、不自动互通。
-  官方库中已有的 Codex / Claude 记录保留，但不用于当前 TUI 的这两条路由。
+- Claude 使用 TUI `/auth login anthropic`，凭据存 `$DSH_HOME/dsh-auth/credentials.json`。
+  Codex 使用官方 authorization 服务（与桌面版共用官方登录态），凭据记录为
+  `.credentials.yaml` 的 `llm-pi-ai/openai-codex`。两套现有凭据均保留，不迁移、
+  不做软链接、不自动互通；不能再用第三方 `/auth login openai-codex` 给当前路由登录。
 - web profile 本就没有 dsh-auth；其 `cordis.patch.yml` 可以自行声明官方 codex 路由，
   并使用官方凭据库中的登录态。
 - Copilot 使用官方 authorization 服务的设备码 OAuth 登录，凭据记录位于
@@ -145,8 +147,8 @@ TUI 的 Codex / Claude 订阅由 `dsh-tui-auth` 注册；Copilot、zai 与 traex
 token 存 `$DSH_HOME/dsh-auth/credentials.json` —— **敏感文件，已被 gitignore**。
 ⚠️ 代码在 TUI 包内，**无法单独卸载**；要停用只能在 profile patch 里
 `- id: dsh-tui-auth / disabled: true`（彻底移除需给 bundle patch 再打一层补丁，不值）。
-**2026-11-18 本机已恢复启用**，显式仅挂载 Codex / Claude；两套现有凭据均保留，
-登录与刷新各用自己的存储。不要省略 `providers`，否则插件默认还会挂载 xAI 等路由。
+**2026-12-02 本机仅挂载 Claude**，Codex 已改用官方适配器；两套现有凭据均保留。
+不要省略 `providers`，否则插件默认还会挂载 Codex、xAI 等路由，造成注册冲突。
 
 ## 模型目录（pi-ai）
 
@@ -455,17 +457,18 @@ token 存 `$DSH_HOME/dsh-auth/credentials.json` —— **敏感文件，已被 g
 - **历史 pi-ai 换装已退役（2026-11-18）**：旧版 DSH 锁定 pi-ai 0.85.x 时，
   曾通过物理换装和目录回填补齐模型；当前已使用 1.5.2，旧脚本及其升级后重跑要求
   已移除。模型缺失时先检查官方目录和适配器配置，再评估受支持的依赖升级。
-- ⚠️ **桌面版 pi-ai 模型列表（0.1.7-rc.2）**：app.asar 自带 pi-ai 0.85.1，
-  与全局 CLI/Web 的 pi-ai 是两份目录；修改全局目录
-  **不会刷新桌面目录**。桌面的 `profiles/desktop/cordis.patch.yml` 若要限定
-  `openai-codex.models`，必须写对象数组（如 `- id: gpt-6-astra`），不能写裸字符串：
-  `dsh-llm-pi-ai` 的 schema 要求每项有字符串 `id`，否则整个 `llm-pi-ai` 配置无效，
-  `zai-coding-cn` / `traex` / `openai-codex` 一起消失，界面只剩 DeepSeek。
-  `models` 会**整体替换**目录；目录已有的模型仅列 `id` 可继承元数据，桌面目录没有的
-  `gpt-6-luna` / `gpt-6-sol` 必须显式补 `contextWindow`、`maxTokens`、`input`、
-  `reasoningEfforts`，否则落到 262144/32768 等兜底值。当前桌面只保留
-  gpt-6-astra、gpt-6-luna、gpt-6-sol、gpt-5.6-sol；源文件与 live 文件是独立副本，
-  GUI 会写 live 文件，勿用源文件整份覆盖其余运行时设置。
+- **GPT 模型列表（2026-12-02）**：当前 app/CLI 为 DSH 0.2.2-rc.5，安装于
+  app.asar，pi-ai 为 1.3.0（并非历史全局安装的 1.5.2）。TUI/desktop 均通过官方
+  `llm-pi-ai.providers.openai-codex.models` 显式声明 GPT-6.2 Sol/Astra、6.1 Terra/Sol、
+  6 Astra/Sol/Luna 共 7 个模型。**GPT-6 以下（GPT-5.x）一律不列出**（用户 2026-12-02 决定）。
+  `models` 是对象数组、整体替换目录；已收录模型继承元数据。
+  新模型显式声明 Codex 协议、text/image、128000 输出以及 low/medium/high/xhigh/max。
+  Codex 2026-12-02 缓存的默认上下文：6.2 Sol / 6.1 Terra 为 500000，6.2 Astra 为
+  272000；不直接套公开 API 的 1050000。当前 DSH 不支持 ultra，且省略 off 以禁用关闭
+  推理选项。目录未知模型不能使用 `modelOverrides`。新模型不复制 catalog-only compat
+  字段（例如 supportsOpenAIGrammarTools），官方适配器会拒绝这些手写字段。
+  source/live 为独立副本，GUI 会写 live 文件；部署时仅同步 Codex 段及必要的认证分工，
+  不得整份覆盖其它运行时设置。
 - **桌面版（GUI）的 DSH_HOME（2026-09-27 起与 CLI 统一到 `~/.config/dsh`）**：桌面 app
   （`~/.dsh` 是它的默认 home）解析顺序是 *显式配置 > `$DSH_HOME` > `~/.dsh`*，且**没有 UI
   设置项也没有启动参数**；macOS GUI 进程不继承 shell 环境，所以 `.zsh/env.zsh` 里的

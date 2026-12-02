@@ -1,7 +1,7 @@
 # dsh-tui 的个人覆盖层，在 bundle 之后应用。
 # 保留个人路由、认证分工、搜索偏好、DeepSeek 输出预算和 Colemak 按键。
-# Codex/Claude 由 dsh-tui-auth 管理；Copilot 和 API Key 路由由 llm-pi-ai 管理。
-# providers 不得重叠；TUI auth 不挂载 xAI。
+# Codex、Copilot 和 API Key 路由由官方 llm-pi-ai 管理；Claude 由 dsh-tui-auth 管理。
+# providers 不得重叠；TUI auth 不挂载 Codex/xAI，Codex 使用官方授权服务。
 # config 是整体替换：修改 TUI 条目时须保留下方 bundle 的启动变量映射。
 
 # 内置搜索固定走 DeepSeek Search API；网页抓取保留本地 HTTP。
@@ -26,6 +26,48 @@
 - id: llm-pi-ai
   config:
     providers:
+      # Codex 官方授权；models 整体替换目录，只保留 GPT-6 及更新的系列。
+      # 2026-12-02 Codex models_cache：6.2 Sol / 6.1 Terra 默认 500K，6.2 Astra 272K。
+      # GPT-6.2 最大输出 128K：
+      # https://developers.openai.com/api/docs/models/gpt-6.2-sol
+      # https://developers.openai.com/api/docs/models/gpt-6.2-astra
+      # DSH 0.2.2-rc.5 不支持 ultra；只提供 low..max，且不提供 off。
+      openai-codex:
+        models:
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: &codex-efforts
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+          - id: gpt-6.2-astra
+            name: GPT-6.2 Astra
+            api: openai-codex-responses
+            contextWindow: 272000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6.1-terra
+            name: GPT-6.1 Terra
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6.1-sol
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-astra
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-sol
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-luna
+            reasoningEfforts: *codex-efforts
       # 沿用官方认证和内置目录，保留当前 live 的重试策略。
       github-copilot:
         retryPolicy:
@@ -181,18 +223,13 @@
       lineStart: N
       lineEnd: I
 
-# 显式限定订阅路由，避免默认挂载 xAI 或与官方路由重叠。
+# 仅 Claude 保留第三方 OAuth；Codex 改用官方适配器，支持目录之外的新模型。
+# 不迁移两套凭据；需要时通过官方授权服务重新登录 Codex。
 - id: dsh-tui-auth
   disabled: false
   config:
     providers:
-      - openai-codex
       - anthropic
-    modelOverrides:
-      openai-codex:
-        gpt-5.6-sol:
-          contextWindow: 512000
-          maxTokens: 128000
 
 
 # ===== GLM Coding Plan (智谱) 官方 MCP =====
