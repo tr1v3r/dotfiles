@@ -16,14 +16,28 @@ llm-deepseek:
 llm-pi-ai:
   providers:
     zai-coding-cn:
-      # 2026-09-23 精简：pi-ai 0.87.1 目录已原生自带 glm-5.3 系（1M ctx、131072
-      # maxTokens、low/high/max 三档、supportsReasoningEffort=true，另含
-      # supportsStrictMode / zaiToolStream 两个旧手写条目没有的 compat 修正），
-      # 故 zai 段整段删除 models + 路由级 compat，只留 apiKeyEnv：不声明即用目录，
-      # 比"纯 id 列表"更全（附赠 glm-5.3-highspeed / glm-4.6v），boot 零告警。
-      # ⚠️ 若 picker 仍显示旧 2 个模型，先查有没有 DSH 进程在按内存旧文档回写整份
-      # 文件（2026-09-23 19:01 实测把 agent-default-model 顶回旧值），再改 models。
+      # 2026-11-24：补齐内置目录尚未包含的 GLM-5.4（文本/图像、128K 输出）。
+      # 官方支持 1M 上下文；Coding Plan 推荐客户端使用 512000 tokens。
+      # https://docs.bigmodel.cn/cn/coding-plan/latest-model
+      # models 整体替换目录：只保留 5.4、5.3、5.3-Flash，清理旧视觉与 Highspeed 条目。
+      # 新版 DSH 已将 live settings.yaml 导入；当前 TUI 配置同步维护于 profile patch。
       apiKeyEnv: ZAI_CODING_CN_API_KEY
+      models:
+        - id: glm-5.4
+          name: GLM-5.4
+          contextWindow: 512000
+          maxTokens: 131072
+          input: [text, image]
+          reasoningEfforts:
+            low: low
+            high: high
+            max: max
+          compat:
+            thinkingFormat: zai
+            supportsReasoningEffort: true
+            supportsStrictMode: true
+        - id: glm-5.3
+        - id: glm-5.3-flash
     # traex_bridge：本机 Trae→OpenAI 网关（code.byted.org/hepengcheng/traex_bridge），
     # 复用 ~/.trae/cli/auth.json 的 Trae 授权，无需单独登录。容器监听 127.0.0.1:8317，
     # 说 openai-responses 协议（POST {baseURL}/responses，实测 SSE 流式 / developer 角色 /

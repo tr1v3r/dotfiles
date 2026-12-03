@@ -12,7 +12,7 @@
 
 services:
   adguardhome:
-    image: adguard/adguardhome:v0.107.77
+    image: adguard/adguardhome:latest
     container_name: adguardhome
     restart: unless-stopped
     ports:
