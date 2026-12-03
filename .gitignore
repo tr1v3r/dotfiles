@@ -16,3 +16,6 @@ __pycache__/
 /dot_config/kitty/sessions/*.kitty_session
 /dot_config/kitty/sessions/*.session
 !/dot_config/kitty/sessions/public-*.kitty-session
+
+# Kitty host badge images are local assets.
+/dot_config/kitty/badges/
