@@ -18,7 +18,6 @@ scripts
 {{ if ne .chezmoi.os "darwin" }}
 Library/Application Support/marquee-markdown
 .aerospace.toml
-.config/aerospace
 .config/iterm2
 .config/kitty
 .config/sioyek
