@@ -371,8 +371,9 @@ OpenAI、Ollama、Supabase、代理、SearXNG 等变量都是可选功能。基�
 ### Headless 报 `NO_ADAPTER: openai-codex`
 
 这是 Headless 的默认 LLM provider 路由问题，与 Firecrawl MCP 注册无关。先单独修复
-Headless 的模型和认证配置，不要把 `openai-codex` 加回共享 `settings.yaml`，否则会重现
-TUI 的 provider 批量注册冲突。
+Headless 的模型和认证配置；`openai-codex` 路由声明在 headless 自己的 entry 层
+（`profiles/headless/cordis.patch.yml.tmpl`），不要加到 tui 或 home 级 patch，否则会与 TUI 的
+provider 注册冲突。（共享 `settings.yaml` 已于 2026-12-07 退役，见 AGENTS.md。）
 
 ### 安全边界
 
