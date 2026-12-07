@@ -13,12 +13,8 @@ most files there are symlinks into the source repo, so editing a target file
 edits the repo directly. Only `.tmpl` templates are rendered copies — edit
 those with `chezmoi edit <target>`.
 
-`~/.config/.git.retired` is the frozen `gitdir` of the old in-place checkout
-(renamed 2026-08-29 during cleanup; its `dev` history matches `dotfiles.git`
-at `ca94b4f` — nothing unique). It is a rollback hatch only; safe to delete
-once stable. `~/.config/CLAUDE.md → AGENTS.md` is a local pair, deliberately
-NOT chezmoi-managed (see `.chezmoiignore`) — keep it in sync manually with the
-source-root `AGENTS.md`. Everything else in `~/.config` is deployed symlinks
+The source-root `AGENTS.md` / `CLAUDE.md` are repo-only and deliberately NOT
+deployed (see `.chezmoiignore`). Everything in `~/.config` is deployed symlinks
 plus host-local, untracked state (caches, app data) — normal and not part of
 the repo.
 
@@ -34,7 +30,9 @@ This repo uses **git-crypt**. Paths in `.gitattributes` are encrypted at rest in
 `dot_config/adguard-home/conf/**`, `dot_config/pihole/.pihole.env`,
 `dot_config/emby/.env`, `dot_config/karakeep/.env`,
 `dot_config/himalaya/config.toml`, `dot_config/ortie/config.toml`,
-`dot_trae/traecli.toml`.
+`dot_config/kitty/sessions/ssh.conf`, `dot_config/hosts/**`,
+`dot_config/raycast/ai/private_providers.yaml`, `dot_trae/traecli.toml`,
+`dot_zshenv.tmpl`.
 
 - After a fresh clone: `git-crypt unlock` (once per clone) before any
   `chezmoi apply`, otherwise chezmoi would deploy ciphertext.
