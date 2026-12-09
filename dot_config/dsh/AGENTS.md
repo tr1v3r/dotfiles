@@ -1,470 +1,198 @@
 # dsh/ — DeepSeek Harness 配置
 
-本目录是 **DeepSeek Harness（dsh）** 的机器配置（`DSH_HOME=~/.config/dsh`），
-属于 dotfiles 仓库（`tr1v3r/dotfiles`，主分支 `master`，活跃分支 `dev`）的一部分。
-根目录 `AGENTS.md` 描述整个仓库；本文件描述 dsh 特有机制、坑与维护约定。
+本目录是 **DeepSeek Harness（dsh）** 的机器配置（`DSH_HOME=~/.config/dsh`），属于
+dotfiles 仓库（`tr1v3r/dotfiles`，活跃分支 `dev`）的一部分。根目录 `AGENTS.md` 描述整个
+仓库；本文件只写**当前有效的规则**。按日期的事故、版本 saga、已退役流程与已移除补丁在
+[`notes/history.md`](notes/history.md)——那里不是操作指令，引用前核对版本。
+版本现状（2026-12-07 核对）：dsh **0.2.2-rc.5**——CLI 与桌面 app 是同一份安装
+（`/Applications/DeepSeek Harness.app`，CLI 入口在其 `Resources/runtime/cli/bin/dsh`，插件包在
+`app.asar`；fnm 下已无全局 dsh）、TUI **0.20.2**。web profile 的依赖在 2026-11-26 重装机器后
+一直缺失，**2026-12-07 已重装并真实验证**（全部条目激活）。
 
 ## 这是什么
 
-`dsh` 是 DeepSeek Harness 的 CLI（npm 包 `@deepseek-ai/dsh`，本机 **0.2.1-rc.2**，全局安装在
-fnm 的 node 版本目录下）。它不是单体应用，而是 **profile 启动器**：每个 profile 是
-一组插件组合包（bundle）按顺序 patch 叠加出来的 Cordis 插件树。
+dsh 不是单体应用，而是 **profile 启动器**：每个 profile 是一组插件组合包（bundle）按顺序
+patch 叠加出来的 Cordis 插件树。本机四个 profile：`tui`（主入口）、`web`、`headless`、
+`desktop`（桌面 app，配置全在 `profiles/desktop/cordis.patch.yml`）。
 
 ```sh
-dsh --profile dsh-tui                  # 交互式 TUI（本机主要入口）
-dsh --profile headless "task"          # 一次性任务，打印答案退出
-dsh --profile web                      # Web 界面（dsh web 别名）
+dsh --profile tui | web | headless "task"
 dsh --profile <name> --dump-config     # 打印组合后的配置树（不启动）
-dsh --profile <name> --dump-default-config
-dsh plugin --profile <name> <pnpm args> # 管理 profile 的插件（pnpm 转发）
+dsh plugin --profile <name> <pnpm args> # 管理 profile 插件（原样转发 pnpm；没有 clean 子命令）
 ```
 
 ## 目录结构
 
 ```
 dsh/
-├── FIRECRAWL.md           # 本地部署、MCP 接入、使用与排障
-├── settings.yaml          # 全局设置文档（热加载，见下）
-├── cordis.patch.yml       # home 级 patch 层（本机当前为空）
-├── .gitignore             # 秘密/运行时状态忽略规则（见「git 约定」）
-├── profiles/
-│   ├── dsh-tui/           # 交互式 TUI profile（@deepseek-harness-tui/dsh-tui）
-│   ├── headless/          # 一次性任务 profile（官方 @deepseek-ai/dsh-headless）
-│   └── web/               # Web profile（第三方 @linxin666/dsh-web-ui-all 等）
-├── sessions/              # 会话日志（jsonl.zstd，已忽略）
-├── storages/ memory/ task-board/ attachments/ …  # 运行时状态（已忽略）
-├── dsh-auth/              # ⚠️ OAuth 令牌存储（已忽略，见下）
-└── skills/                # 外部 skill（从上游仓库克隆，已忽略）
+├── AGENTS.md / notes/history.md       # 本文件 + 历史附录
+├── FIRECRAWL.md                       # 已停用（2026-11-19）服务的恢复文档
+├── skin-center-active.json            # 皮肤状态（source 普通文件、live symlink）
+├── profiles/{tui,web,headless,desktop}/   # package.json + pnpm-workspace.yaml + cordis.patch.yml[.tmpl]
+└── .gitignore                         # 秘密/运行时状态忽略规则（见「git 约定」）
 ```
 
-本地 Firecrawl 的部署、MCP 配置、验证与排障见 [`FIRECRAWL.md`](FIRECRAWL.md)。
+运行时状态（`sessions/`、`storages/`、`memory/`、`dsh-auth/`、`.credentials.yaml` 等）全部
+gitignore 且在根 `.chezmoiignore` 镜像，**不要 `git add`**。home 级 `~/.config/dsh/cordis.patch.yml`
+当前由 **Orca** 管理（`orca-agent-hooks` 块），不在 source 中，不要手改。
 
 ## Profile 机制
 
-- 每个 profile 目录有 `package.json`（含 `dsh.profile.bundles` 列表）、`cordis.yml`
-  （空根，占位用，**不要编辑**）、`cordis.patch.yml`（用户的 patch 层，**编辑这个**；
-  2026-09-08 起源文件是 `cordis.patch.yml.tmpl`——chezmoi 模板渲染 `{{ .chezmoi.homeDir }}`，
-  目标部署为渲染后的真实文件**而非 symlink**：改源后要 `chezmoi apply`，直接改 live
-  文件会与源漂移）。
-- 配置树叠加顺序：`bundles` 各组合包的 patch → profile 的 `cordis.patch.yml` →
-  home 级 `$DSH_HOME/cordis.patch.yml` → `--patch` 覆盖层。
-- bundle 解析：先找 dsh 安装目录（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-headless` 等），
-  再找 profile 自身 `node_modules`。
-- patch 按 `id` 定位行、**整体替换 `config`**（不做字段级合并）；后写的赢。
-- dsh-tui profile 当前 bundles：`@deepseek-ai/dsh-base` + `@deepseek-harness-tui/dsh-tui`（0.16.1）。
-- `profiles/*/cordis.yml`、`pnpm-lock.yaml`、`node_modules/` 都被 gitignore（dsh/.gitignore），
-  不要尝试提交。
+- 每个 profile 目录有 `package.json`（`dsh.profile.bundles` 列表）、`cordis.yml`（空根占位，
+  **不要编辑**）、`cordis.patch.yml`（用户 patch 层，**编辑这个**）。CLI 三个 profile 的源文件是
+  `cordis.patch.yml.tmpl`（chezmoi 渲染 `{{ .chezmoi.homeDir }}`），live 是**渲染副本不是 symlink**：
+  改源后要 `chezmoi apply`，直接改 live 会与源漂移（**但 live 也会被 DSH 自己改写**，见
+  「配置持久化」）。desktop 的是普通文件（GUI 会直接写 live）。
+- 叠加顺序：各 bundle 的 patch → profile 的 `cordis.patch.yml` → `$DSH_HOME/cordis.patch.yml`
+  → `--patch`。patch 按 `id` 定位、**整体替换 `config`**（无字段级合并），后写的赢；因此 bundle
+  默认字段（如 TUI 的 preset / workspace / sessionId / backend 启动变量映射）必须显式保留。
+- ⚠️ 顶层 `- id:` 只能定位**已有条目**，id 不存在时整条静默丢弃，`--dump-config` 头部只留一行
+  `patch: entry "xxx" not found`。新增插件实例必须写进 `- insert:`；改完 `--dump-config | head`
+  必查该警告。
+- stdio MCP 的 `command` 一律用 fnm 绝对路径（`.tmpl` 渲染 homeDir，**不得写死用户名**）：
+  launchd 拉起的进程 PATH 无 fnm，裸 `npx` 会 spawn 失败。GUI/launchd 进程读不到 `~/.zshenv`
+  的 API key，受影响 MCP 会在 `tools/list` 才报 401。
+- `profiles/*/cordis.yml`、`pnpm-lock.yaml`、`node_modules/` 均 gitignore。source 与 live 的
+  `package.json` 可能漂移，验证前对照实际安装的 bundle。tui bundles：`@deepseek-ai/dsh-base`
+  + `@deepseek-harness-tui/dsh-tui` + `@tr1v3r/dsh-ltm`。
+- 交互 profile 名为 `tui`（包名仍是 `@deepseek-harness-tui/dsh-tui`，ID 与 `~/.dsh-tui/` 不改）。
+  TUI 0.20.2 只认 `--profile` 参数，所有入口显式写 `--profile tui`；不要改已安装包绕过限制。
+- tui entry 里的 `dsh-tui.vimKeys` 段目前是**无效键**：提供该机制的本地补丁已移除，TUI
+  0.20.2 的包里没有任何 `vimKeys` 标识，Colemak 改键实际不生效（schema 静默忽略）。
+  **用户有意保留该段**（2026-12-07 确认），不要删，也不要当成在生效的配置去调试。
+- CLI 与桌面 app 共用 `/Applications/DeepSeek Harness.app` 自带的 runtime（2026-12-07 确认
+  是有意为之）：不要在 fnm 下另装全局 `@deepseek-ai/dsh`，也不要把这条改回去。
 
-## settings.yaml — 全局设置文档
+## 配置持久化（`settings.yaml` 已退役）
 
-由 `@deepseek-ai/dsh-settings-file` 插件读取（默认路径 `$DSH_HOME/settings.yaml`），
-**watcher 热加载**，外部编辑即生效（多数 namespace 为 `applies: live`）。
-文档按 namespace 分节；各消费方插件注册自己的 schema，组合 base（entry config）之上
-叠加用户层。当前分节：
+- **不要再创建 `$DSH_HOME/settings.yaml`，也不要 `chezmoi apply` 复活它**（2026-12-07 从 source
+  删除）。0.2.2 的 `@deepseek-ai/dsh-settings` 对它只有一个动作：任一 profile（含 CLI 的
+  tui/headless）boot 时只要文件存在就无条件 rename 成 `.imported`，再把各分节写进**该 profile
+  的 live patch**——没有开关。个人配置一律写 profile entry 层（`cordis.patch.yml`）。
+- 各 profile 的 live patch 都是**运行时写入文件**：TUI 的 `/model`、`/effort`、配置编辑器会把
+  选择持久化到 live（追加 `agent-default-model` 条目、`retryPolicy` 等），桌面 GUI 同理。
+  ⚠️ 对 tui/desktop 执行 `chezmoi apply` 会用源**覆盖这些已保存的选择**；apply 前先做语义
+  diff（格式会被写盘器重排，不能只看文本），把 live 独有的有意改动先迁回源。
+- 语义（写 entry 时同样适用）：`llm-pi-ai.providers` 是字典，`models` 列表**整体替换**该路由的
+  内置 catalog。`llm-deepseek` 分节只有 `models`（数组）是整体替换，校验失败则**注册即抛错、
+  整棵树 fail loud**，改完先 `Config(mergeLayers(base, section))` 验证。
+- `llm-deepseek` **不写 models**（内置目录含 `deepseek-flash` 与退役兼容名，手写会丢
+  `systemPromptUpdate`），只保留 `maxTokens: 393216`（官方上限 384K）；不复制 bundle 的
+  thinking / `reasoningEffort: max`，未显式指定强度的新会话跟随模型默认值。
+- 退役前 settings 里仅剩的独有内容都已失效：`dsh-ssh.terminalFontFamily` 指向的插件在
+  web-all 0.4.16 里是 `web-ui-ssh` 且默认禁用；`dsh-better-sidebar` 未安装；`pet`/`ui-theme`/
+  `locale`/`ui-onboarding` 是 GUI 自动持久化状态，桌面版已导入自己的 live patch。
 
-| namespace | 消费方 | 说明 |
+## LLM 适配器与路由归属
+
+三个适配器共存，路由**必须互不重叠**（含 settings / home 级 patch 追加的）。官方适配器批量
+注册遇到冲突会拒绝整批，不要依赖加载顺序、不要两边都声明同一路由作回退。
+
+| 路由 | 注册方 | 凭据 |
 |---|---|---|
-| `agent-default-model` | dsh-agent-default-model | 新会话默认模型 `{provider, model, reasoningEffort}` |
-| `llm-pi-ai` | dsh-llm-pi-ai | 多提供方适配器的 providers 字典（核心！） |
-| `llm-deepseek` | dsh-llm-deepseek | DeepSeek 官方适配器（本机只覆盖 `maxTokens`，**不写 models**，见下） |
-| `dsh-tui` / `dsh-better-sidebar` / `dsh-ssh` / `pet` | TUI 相关 | 界面/宠物/终端字体 |
+| `deepseek-official` | `llm-deepseek`（官方原生） | `DEEPSEEK_API_KEY` / 官方账号服务 |
+| `anthropic`（Claude 订阅） | `dsh-tui-auth`（TUI 包内 `./oauth`，**第三方**） | `$DSH_HOME/dsh-auth/credentials.json` |
+| `openai-codex`、`github-copilot`、`zai-coding-cn`、`traex` | `llm-pi-ai`（官方） | `.credentials.yaml` 的 `llm-pi-ai/<route>` |
 
-⚠️ 关键语义（踩过坑）：`llm-pi-ai.providers` 是**字典**，`models` 列表**整体替换**
-该路由的 pi-ai 内置 catalog（不是追加）；分节 schema 校验失败时 settings seam 保留
-上一份可用值并告警，不写盘。
-
-⚠️ 2026-09-28 桌面版 settings 导入器会吃掉 settings.yaml（GLM 消失事故）：桌面
-0.1.7-rc.2 起 `@deepseek-ai/dsh-settings` 把 legacy settings.yaml 视为待导入文档——
-**每次** app-boot/config-reload 时只要文件存在就无条件 `rename` 成
-`settings.yaml.imported` 再按 entry 体系吸收（改名即唯一的"只导入一次"守卫；组合不认
-的分节只留在改名文件里；0.1.7 不回写 legacy 文件）。CLI 0.1.5 的 web/tui/headless
-仍只读 legacy 分节 → 文件被吃后 zai/GLM 提供方从 picker 消失。**对策（已落地）**：
-zai/traex 提供方、llm-deepseek maxTokens、默认模型 floor 已常驻三个 CLI profile 的
-`cordis.patch.yml` entry 层（TUI 另含 vimKeys；注意 patch config 是整体替换，TUI 的
-llm-deepseek/dsh-tui 条目连带抄了 0.10.2 base 字段，升 TUI 需重新对照 dump）；
-settings.yaml 的同名分节保留为热加载层，两层等值叠加、互为兜底。dsh-better-sidebar/
-dsh-ssh 字体分节未迁（entry id 不明，属低风险装饰项）。恢复被吃的文件：
-`chezmoi apply ~/.config/dsh/settings.yaml`（live 为渲染文件非 symlink）。
-桌面侧配置已由导入器落在 `profiles/desktop/cordis.patch.yml`（chezmoi 已跟踪）。
-CLI 升 0.1.7 后（跟踪 #983）legacy 文件退役，entry 层即唯一来源。
-
-## LLM 适配器体系与 ⚠️ 路由注册冲突（重要）
-
-TUI 树里同时存在三个 LLM 适配器：
-
-1. **`llm-deepseek`**（`@deepseek-ai/dsh-llm-deepseek`）— 原生 DeepSeek 适配器，
-   独占路由 `deepseek-official`，key 走 `DEEPSEEK_API_KEY`。TUI bundle 把它设为
-   默认（`thinking: enabled, reasoningEffort: max`）。
-2. **`llm-pi-ai`**（`@deepseek-ai/dsh-llm-pi-ai`）— 多提供方适配器，**dormant 挂载**：
-   零路由直到 settings 的 `llm-pi-ai:` 分节提供 providers。注册是**整批 all-or-nothing**：
-   任一路由与已有注册冲突，整批被拒（记录日志并保留旧注册）。
-3. **`dsh-tui-auth`**（`@deepseek-harness-tui/dsh-auth`，**第三方**，见下）— 启动时
-   逐条单独注册 `openai-codex` / `anthropic` / `xai` 三条 OAuth 订阅路由（刻意单条
-   注册：一条冲突不拖垮其余）。
-
-### ⚠️ 已踩的坑（2026 修复，勿回退）
-
-`settings.yaml` 的 `llm-pi-ai.providers` **绝不能声明 `openai-codex`（以及 anthropic/xai）**：
-dsh-auth 先注册了这些路由，llm-pi-ai 批量注册 `[zai-coding-cn, openai-codex]` 时因
-openai-codex 冲突而**整体失败** → `zai-coding-cn` 连带永不注册 → TUI 模型选择器
-（只列 `ctx.llm.listProviders()` 的已注册路由）查不到 glm。
-`agent-default-model` 仍会显示 zai-coding-cn，但发请求直接 `NO_ADAPTER` 失败。
-
-修复：从 settings.yaml 删除 `openai-codex: {}` 行。验证：TUI 运行时 `zai-coding-cn`
-注册成功，模型含 glm-5.3 / glm-5.3-flash；openai-codex 仍由 dsh-auth 服务（OAuth 订阅）。
-**web profile 没有 dsh-auth**，需要 codex 时把 openai-codex 声明在
-`dsh/profiles/web/cordis.patch.yml` 的 `llm-pi-ai` entry 配置里（settings seam 按
-provider 合并，web 得到 openai-codex + zai-coding-cn 两条路由）——不要加回
-settings.yaml，否则 TUI 冲突复发。
-
-### dsh-auth 是谁的插件？
-
-**不是 DeepSeek 官方（deepseek-ai）的**。`@deepseek-harness-tui/dsh-auth` v0.1.0 是
-**dsh-TUI 作者 ccch1mneyyy** 的配套包（仓库 https://github.com/ccch1mneyyy/dsh-auth ），
-随 `@deepseek-harness-tui/dsh-tui` 捆绑安装（profile node_modules 的嵌套依赖），
-由 TUI bundle 的 `dsh-tui-auth` 条目挂载（`@deepseek-harness-tui/dsh-tui/oauth`）。
-功能：ChatGPT/Codex、Claude Pro/Max、SuperGrok 订阅账号 OAuth 登录（`/auth` 命令），
-登录后把订阅额度挂成 LLM 路由。它把 OAuth access/refresh token 存到
-`$DSH_HOME/dsh-auth/credentials.json` —— **敏感文件，已被 gitignore**。
-不用订阅登录可关：`dsh/profiles/dsh-tui/cordis.patch.yml` 里 `- id: dsh-tui-auth, disabled: true`。
+- `dsh-tui-auth` 无法单独卸载，只能 `disabled: true`；**`providers` 必须显式限定为
+  `[anthropic]`**，省略则默认还挂 Codex/xAI，造成冲突。xAI 两边都不声明。
+- Claude 用 TUI `/auth login anthropic`；Codex 用官方 authorization 服务（与桌面版共用登录态），
+  不能再用第三方 `/auth login openai-codex`。两套凭据保留，不迁移、不互通。
+- Copilot 走官方设备码 OAuth，路由保持空对象、不设 `apiKeyEnv`；`COPILOT_GITHUB_TOKEN` 会把值
+  直接用于推理且不兑换，GitHub PAT 在此端点 400，**不能**作为配置方案，也不要手工维护会过期的
+  访问 token。web profile 可自行声明官方 codex 路由。
+- 第三方插件的 `modelOverrides` 只能改已收录模型的容量，**不能添加新模型**；目录未知模型也
+  不能用它。新模型通过 `llm-pi-ai.providers.<route>.models` 显式声明，不复制 catalog-only
+  compat 字段（如 `supportsOpenAIGrammarTools`），否则官方适配器会拒绝。
 
 ## 模型目录（pi-ai）
 
-- pi-ai（`@earendil-works/pi-ai`）**0.87.1**：2026-10-12 实测只有**全局 dsh 安装树的
-  一份**（`…/lib/node_modules/@deepseek-ai/dsh/node_modules/@earendil-works/pi-ai`），
-  TUI profile 的 node_modules 里已无任何副本（沿 node 解析向上命中全局那份）。
-  版本由 `scripts/refresh-pi-ai.sh` 换装决定，见下。
-- **2026-10-14 目录刷新**：运行时仍为 0.87.1；五条常用路由的聊天模型数据取自
-  pi-ai 1.2.0（生成于 2026-10-12）。执行
-  `bash scripts/refresh-pi-ai.sh --catalog-only` 可重做：只回填现有 API 的 chat 模型，
-  将 1.x 的 `chat:<id>` 键转回旧运行时使用的纯 id，排除图片生成与分类模型；不升级
-  SDK 或运行时代码。openai-codex 新增 `gpt-6.1-sol`，anthropic 新增
-  `claude-haiku-5-5` / `claude-sonnet-5-5`；xai / zai 无模型增删。
-  本地 Codex 策略：目录刷新时将所有推理模型的 `thinkingLevelMap.off` 设为
-  `null`（不支持 off），让 TUI / Web / headless 共用目录时不因省略 effort 而发送
-  `none`。profile 的 `reasoningEfforts` 若显式声明能力，须省略 `off`；写
-  `off: null` 反而会提供关闭选项。桌面使用独立目录，按其 profile 配置禁用 off。
-  来源版本与路由范围记录在包内 `dist/providers/data/.dsh-catalog-refresh.json`，
-  原始 manifest 的全目录生成时间保持不变。每次有实际变化才换装，并留独立
-  `pi-ai.bak-catalog-*` 完整备份；重启 TUI 后生效。整包换装模式仍默认 0.87.1。
-- 内置 catalog 提供方列表可用 `node -e` 读 `dist/providers/all.js` 的
-  `getBuiltinProviders()` / `getBuiltinModels('<route>')` 查看。
-- `zai-coding-cn` 是 catalog 路由（`https://open.bigmodel.cn/api/coding/paas/v4`，
-  openai-completions，thinkingFormat zai）。⚠️ 0.82.1 的目录只到 **glm-5v-turbo**，
-  那时 glm-5.3 / glm-5.3-flash 只能手写进 settings.yaml（maxTokens 必须显式写
-  131072，否则落兜底 32768）；0.87.1 起目录自带 glm-5.3 系（含 low/high/max 与
-  compat 修正），本机 settings 的 zai 段因此只剩 apiKeyEnv（细节见下「pi-ai 升级后」）。
-- 模型选择器/`/provider` 向导的数据来自 `ctx.llm` 注册表 + settings seam，不联网。
+- 内置 catalog 用 `node -e` 读 `dist/providers/all.js` 的 `getBuiltinProviders()` /
+  `getBuiltinModels('<route>')`。选择器 / `/provider` 数据来自 `ctx.llm` 注册表 + settings seam，不联网。
+- `zai-coding-cn`：**glm-5.4 尚未进入内置目录**，由 TUI/desktop 的 entry 层
+  `zai-coding-cn.models` 显式声明（整体替换，只保留 5.4 / 5.3 / 5.3-Flash；Coding Plan 推荐
+  512000 上下文、最大输出 128K），已收录模型继承元数据。旧的 pi-ai 物理换装与目录回填**已退役**；
+  模型缺失先查官方目录与适配器配置。
+- **Codex 模型列表（用户 2026-12-02 决定）**：TUI/desktop 通过 `openai-codex.models` 显式声明
+  GPT-6.2 Sol/Astra、6.1 Terra/Sol、6 Astra/Sol/Luna 共 7 个；**GPT-6 以下一律不列出**。新模型显式
+  写 Codex 协议、text/image、128000 输出、`low/medium/high/xhigh/max`（DSH 不支持 ultra）。
+  上下文以 Codex 缓存默认值为准（6.2 Sol / 6.1 Terra 500000，6.2 Astra 272000），不套公开 API 的值。
+  profile 的 `reasoningEfforts` 须**省略 `off`**（写 `off: null` 反而会提供关闭选项）。
+  `models` 是对象数组、整体替换；已收录模型继承元数据。desktop 的 source 与 live 是独立副本，
+  部署时只同步 Codex 段与认证分工，**不得整份覆盖**其它运行时设置。
+
+## 搜索偏好
+
+- 三个 CLI profile 均选 `web.searchProvider: deepseek-search-api`、`fetchProvider: http`；TUI
+  bundle 默认禁用 `tool-web`，个人层只改 `disabled: false`，保留 `fetch: true` 与
+  `searchTimeoutMs: 60000`。base 已挂载 `web-deepseek-api`，无需 insert；调用需有效 DeepSeek 凭据。
+- `system-prompt.personaSuffix` 要求优先 `web_search`，不可用/失败/不足再用智谱搜索等 MCP——
+  这是给模型的指令，不是程序回退。`personaPrefix` 保留 `DSH_TUI_PERSONA` 或 bundle 默认身份。
+- 改 patch 后精确 apply 对应 live 模板并重启 profile。Firecrawl MCP 与 `@liustack/modsearch`
+  已全部移除。
+
+## 升级与验证
+
+- ⚠️ **dsh CLI 升级后必须真实 boot 各 profile**：`--dump-config` 只验证配置组合、不 import
+  插件模块。web：`dsh --profile web --port 0 --no-open` 探针看 listen 且无 pending；TUI：
+  `timeout 15 script -q /dev/null dsh --profile tui` 出横幅；headless 跑一句话。改了 web 依赖后
+  已跑实例必须重启 + 硬刷新（client bundle 在 boot 时缓存）。
+- TUI 升级：`dsh plugin --profile tui update --latest @deepseek-harness-tui/dsh-tui </dev/null`
+  （`</dev/null` 防无 TTY 时 pnpm 挂死）或 TUI 内 `/update`。升级后检查新版 bundle 是否新增
+  路由/namespace 冲突，并核对 `allowBuilds` / `minimumReleaseAgeExclude`（无头命令不走 TUI 预置）。
+- **peer 兼容门禁（0.2.2 起是硬拒绝）**：`dsh plugin … install` 只要有一个 bundle 的
+  peer/`engines.dsh` 不含当前 engine，就**整批回滚**并逐条打印
+  `dsh plugin --profile <p> allow-version <pkg@ver> --dsh-version <ver> --accept-risk`。
+  启动时同样拒载（`skipping profile bundle`，UI 报 `N entries did not activate`），以真 boot 日志为准。
+  豁免落在各 profile 的 **`compatibility.json`**（live 运行时文件，不进 source；desktop 已有 dsh-im，
+  web 当前为空）。`dsh-quote-followup` **0.2.12 起 engines 覆盖整条 0.2.2 线**（`<0.2.3-0`），不再需要
+  豁免；0.2.3+ 需重新验证后发版。`dsh-at-file` / `download`（= dsh-fetch-file）在 web patch 里
+  `disabled: true` 顶住，fetch-file 启动时仍会报一行 skipping，属预期；上游发适配版后再处理。
+- ⚠️ **被拒绝的 `dsh plugin` 操作会把 profile 的 `package.json` symlink 物化成普通副本**（它用
+  快照回滚），之后改源不再生效、两边各自漂移。任何 `dsh plugin` 失败后必查
+  `ls -la ~/.config/dsh/profiles/<p>/package.json` 还是 symlink，不是就
+  `chezmoi apply --force` 该文件再重跑。
+- 第三方 bundle 的 peer 要看清楚再升：`@linxin666/dsh-web-all` **≥0.4.22 要求 dsh ≥0.2.3-alpha**，
+  0.2.2-rc.x 上只能钉 ≤0.4.21（web 现为 0.4.21）；`@nanmicoder/dsh-agent-teams` ≥0.1.32 peer 已放开。
+  web 的 `autoInstallPeers: false`：官方插件的 peer 必须显式写进 `package.json`
+  （如 `dsh-hook-protocol` 之于 `dsh-hooks-claude-code`，与 tui 保持一致）。
+- **pnpm release-age**（pnpm 11）：`minimumReleaseAgeExclude` 只接受裸包名、scope 通配
+  `@org/*`、或精确版本并集；`^`/`*`/`>=` 直接报错中止。自有 `@tr1v3r/*` 已通配免检；第三方包
+  升级时按需追加精确版本。⚠️ dsh 插件管理器在 install 时会为命中 24h 冷却的新解析版本**自动
+  追加**精确排除项到 `pnpm-workspace.yaml`（symlink → 直达 source）；升级若回退，这些条目就成了
+  垃圾，要手动清掉（2026-12-07 一次 0.4.23 尝试留下 18 条）。自有插件刚 publish 的几分钟内，
+  pnpm 可能仍按缓存的 packument 解析到旧版且不报错（2026-12-07 实测）；隔几分钟重试，或一次性
+  `--config.minimumReleaseAge=0` 完成升级，排除项的 `||` 并集写法本身有效。tui 的 `allowUnusedPatches: true`
+  常开兜底。本地 patch 已于 2026-11-18 全部移除；若重新引入 TUI 补丁，先读 `notes/history.md` §5
+  （含「绝不跑 `pnpm patch-commit`」与移植手法）。
+- **第三方 web client 插件 pending**（「N entry did not activate」）：看该包 `lib/client.js` 的
+  模块级 `inject` 是否点了已改名的 `settingsScope`（现为 `configForms`）。profile 依赖要在
+  **live runtime target** 重装才生效；`dsh plugin` 只是转发 pnpm。发布自有插件后 source 与
+  runtime 的 `package.json` 都要改（runtime 那份是普通副本会各自漂移）。
+- 桌面版 DSH_HOME：`~/.dsh → ~/.config/dsh`（chezmoi `symlink_dot_dsh.tmpl`）+
+  LaunchAgent `local.dsh.home-env` 注入 `launchctl setenv DSH_HOME`。GUI 进程不继承 shell
+  环境；`launchctl getenv` 在 DSH 自己的 shell 里读不到，用 `launchctl print gui/$(id -u)/
+  local.dsh.home-env` 的 `inherited environment` 验证。
 
 ## 调试技巧
 
-- 组合树：`dsh --profile dsh-tui --dump-config`。
-- **运行时 probe**（settings seam 生效与否只能运行时看）：用 `@deepseek-ai/dsh-app-boot`
-  的 `boot()` 手动 boot profile（patches 用 `loadProfile` + bundle layers 拼），
-  需伪造 `process.stdout.isTTY = true`（TUI 要求 TTY）、provide
-  `DSH_LAUNCH_ENVIRONMENT_KEY` 与 `provideCmdline`。可查
-  `ctx.llm.listProviders()` / `listModels(provider)` / `ctx.agentDefaultModel.currentSelection()`
-  / `ctx.settings.describe()`。
-- 想看是谁注册/拒绝路由：用 `--experimental-loader` 包装 `dsh-llm-pi-ai/lib/index.js`
-  源码，在 `registerAdapter` 处打日志 + 堆栈（dsh-auth 就是这么定位的）。
-- 会话日志在 `sessions/<workspace-hash>/session.jsonl.zstd`（zstd 压缩，
-  用 `/opt/homebrew/bin/zstdcat` 解压），可查实际请求的 provider/model。
+- 组合树：`dsh --profile tui --dump-config`。运行时 probe：用 `@deepseek-ai/dsh-app-boot` 的
+  `boot()` 手动 boot（伪造 `process.stdout.isTTY = true`，provide `DSH_LAUNCH_ENVIRONMENT_KEY`
+  与 `provideCmdline`），查 `ctx.llm.listProviders()` / `listModels()` /
+  `ctx.agentDefaultModel.currentSelection()` / `ctx.settings.describe()`。
+- 查路由注册/拒绝来源：`--experimental-loader` 包装 `dsh-llm-pi-ai/lib/index.js`，在
+  `registerAdapter` 打日志 + 堆栈。
+- 会话日志：`sessions/<workspace-hash>/session.jsonl.zstd`（`/opt/homebrew/bin/zstdcat` 解压），
+  可查实际请求的 provider/model。官方文档在安装包内：`@deepseek-ai/dsh/README.zh.md` 及各插件
+  `README.zh.md`；上游 https://github.com/deepseek-ai/deepseek-harness 、
+  https://github.com/ccch1mneyyy/dsh-TUI 。
 
 ## git 约定
 
-- 活跃分支 `dev`；提交遵循 Conventional Commits（`chore(dsh/…)`、`fix(dsh)` 等）。
-- `dsh/.gitignore`：秘密与运行时状态一律忽略（`.credentials.yaml`、`sessions/`、
-  `storages/`、`memory/`、`task-board/`、`attachments/`、`dsh-builtin-browser-host/`、
-  `llm-deepseek/`、`dsh-auth/`、`skills/`、`bin/`、`.dsh-module-fallback/`、
-  `profiles/*/cordis.yml`、`profiles/*/package.json.bak`、lockfile、node_modules）。
-- chezmoi 不读取这里的 `.gitignore`；新增运行时路径时必须同步根目录
-  `.chezmoiignore`。ignore 只阻止以后管理，不会拆除已经部署的 source symlink；若曾被
-  管理，先停 DSH、保全状态，再把目标物化为本机文件并清理 source 中的运行时副本。
-- `settings.yaml` 和 `skin-center-active.json` 没有模板变量，按仓库约定保持普通 source
-  文件并部署为 symlink；DSH 的运行时写入会直接反映到 source，提交前必须审查 diff。
-- ⚠️ gitignore 行内不支持 `#` 尾注释（会导致模式不匹配），要注释就单独一行。
-- 新增的 dsh 运行时目录出现为 `??` 时，先判断是不是状态目录 → 补进 dsh/.gitignore，
-  **不要**随手 `git add`。
-
-## 维护备忘
-
-- **⚠️ cordis.patch.yml 顶层 `- id:` ≠ 新增条目（2026-09-08 踩坑，勿回退）**：顶层
-  `- id:` 是按 id 定位**组合树里已有条目**的 patch，id 不存在时整条被静默丢弃，
-  `--dump-config` 只在输出头部留一行 `patch: entry "xxx" not found` 警告。新增插件
-  实例（如 `mcp-zai-*` GLM MCP server）必须写进 `- insert:` 列表——它们曾以
-  顶层 `- id:` 形式存在，dsh TUI/web 从未加载过 GLM MCP（`--dump-config | head`
-  必查 not found 警告）。同批修复：stdio `command` 一律用 fnm 绝对路径
-  （`~/.local/share/fnm/aliases/default/bin/npx`，源 `.tmpl` 由 chezmoi 渲染
-  homeDir——**绝对路径不得写死 macOS 用户名**，2026-09-08 隐私审查：用户名即
-  雇主名，公开仓库会坐实身份关联）——launchd 拉起的
-  `com.dsh.doctor` PATH 无 fnm，裸 `npx` spawn 失败。GUI/launchd 进程读不到
-  `~/.zshenv` 导出的 `ZAI_CODING_CN_API_KEY`，bigmodel MCP 会在 `tools/list`
-  拿应用层 401（传输层 initialize 不鉴权，健康检查到 tools/list 才炸）；曾以
-  LaunchAgent `local.env-secrets`（`launchctl setenv` 注入 GUI 域）解决，
-  2026-09-08 移除，替代方案待定。
-- **dsh-quote-followup 插件**（2026-09-07，独立仓库 `~/workspace/opensource/dsh-quote-followup`
-  （github.com/tr1v3r/dsh-quote-followup，master 分支），仅 Web profile 依赖 npm 版
-  `^0.2.8`，要求 DSH `>=0.1.2-rc.1`）：「选中对话内容→针对性追问」。0.2.1 起
-  Web-only，TUI profile 已移除。0.2.3 通过 `inputTriggers` 注册 codec-only source，复用
-  composer 已注册的 `ReferenceChipNode`，以原生对话 chip 展示引用；发送时 codec 再展开为
-  模型可读 Markdown，旧 host 缺少 chip 能力时降级到纯文本。0.2.4 同时注入 `locale`，按钮、
-  序列化引用框架随 DSH 中英文切换；chip 视觉标签只保留摘录正文，去掉冗余角色前缀。
-  ⚠️ 版本线：0.2.5 给序列化引用挂 turn provenance + 补 CI（测试矩阵、tag 门控发布）；
-  0.2.6（#4）把角色标签按 locale 本地化（zh/en，不再硬编码英文）、`decodeQuote` 对畸形/
-  旧引用返回 null 而非抛错（发送路径降级为空投影，不炸 send）；0.2.7（#8）按钮改用 DSH
-  设计 token；0.2.8 = #9（跨消息选区不再冒领起始行的 role/turn，插入失败时恢复选区并给
-  localized 提示）+ #10（插入改走 session 级 `scope.get("conversation").input.for(scope)`
-  的 `insertReference`，不再读 `_nodes`/`_nodeMap`/`_pendingEditorState`——这是 0.2.8 前
-  「quote 完全失效」的真因：插件读了未声明 inject 的 `sessions`，`ctx.sessions` 取值即抛
-  「cannot get property "sessions" without inject」，故 `inject` 补 `sessions`；被 admission
-  拒绝的编辑不走文本兜底，仅缺 facade 时降级）。
-  ⚠️ 四个运行时坑：① 不可直接
-  改 contenteditable DOM；② Firefox 的合成 `ClipboardEvent` 可能丢 `clipboardData`，文本
-  后备必须从 `__lexicalEditor._commands` 解析 `PASTE_COMMAND`；③ 旧页/hot swap 会残留
-  mounted 锁和共用按钮，新 client 要用 versioned state + button ownership 接管；④ Web
-  服务在 boot 时缓存 client bundle，更新包后必须同时**重启服务并刷新/重开旧页面**。
-  回归：`npm test`；真实验证同时查 chip/DOM 与 `__lexicalEditor.getEditorState()`，并覆盖
-  系统 Firefox。发布后改 profile 版本号（chezmoi source 与 runtime 的 package.json 都要改：
-  runtime 那份是普通副本不是 symlink，两边会各自漂移，只改一边等于没改），再在
-  **实际 runtime target** 跑 `dsh plugin --profile web install --no-frozen-lockfile`；不要只在
-  chezmoi source profile 跑 pnpm（两边 ignored node_modules 是两套目录）。⚠️ `dsh plugin`
-  只是把参数转发给 pnpm，`clean` 不是 pnpm 子命令（2026-09-24 实测无效，原约定里的
-  `clean --lockfile` 已去掉）。
-  pnpm-workspace.yaml 的 `minimumReleaseAgeExclude` 同步换新版本号。
-- ⚠️ **dsh CLI 升级必须真实 boot 三个 profile**（2026-09-06 教训）：`--dump-config`
-  只验证**配置组合**、不 import 插件模块——官方包（dsh-settings/dsh-llm 等）的
-  导出面在 0.1.2-rc.1 变了，dump 全绿但 `dsh web` 起不来（插件 import 即炸）。
-  验证法：web 直接 `dsh web` 看监听 URL；TUI 用伪 TTY
-  `timeout 15 script -q /dev/null dsh --profile dsh-tui`（渲染出横幅即通过）；
-  headless 跑一句话。已知未适配：`dsh-at-file`（≤0.6.3，import
-  `settingsNamespace`）与 `dsh-fetch-file`（≤0.1.2，import `CallId`），已在
-  `profiles/web/cordis.patch.yml` 里 `disabled: true` 顶住，**上游发适配版后
-  删那两行解禁**。（2026-09-10 复核：dsh 0.1.5-rc.1 的 `dsh-settings` 仍未导出
-  `settingsNamespace`、`dsh-llm` 仍未导出 `CallId`，两行继续保留。）
-- ⚠️ **dsh 0.1.5-rc.1 已装、TUI 尚未跟上**（2026-09-10 实测）：全局 dsh 与
-  dsh-base/-headless/-llm-deepseek 都是 0.1.5-rc.1（headless 真实 boot 通过、
-  TUI 横幅正常渲染），但 `@deepseek-harness-tui/dsh-tui@0.10.0` 只验证到
-  **0.1.2-rc.1**，启动时横幅警告「engine newer than the UI is validated against」。
-  要回到官方支持的组合：`npm i -g @deepseek-ai/dsh@0.1.2-rc.1`，或等 dsh-tui
-  发新版。另：TUI 的模型线路**不读 settings.yaml 的 `agent-default-model`**，
-  而是 `cordis.yml 完整对 → 持久化的 /model 选择 → 写死的 DEFAULT_MODEL_ROUTE
-  (deepseek-official/deepseek-v4-flash)`（`lib/types/modelRoute.js`），所以 TUI
-  横幅仍显示旧名 `deepseek-v4-flash`；要在 TUI 用 `deepseek-flash` 得在 TUI 内
-  `/model` 选一次（会持久化）。
-  （2026-09-29 已完成升级：`npm i -g @deepseek-ai/dsh@0.2.0-rc.1`；npm i -g 会把 pi-ai
-  整树重建回 0.85.1，重跑 `scripts/refresh-pi-ai.sh` 换回 0.87.1；TUI 0.11.2 真实 boot
-  通过、版本横幅警告消失，headless 一句话 OK，web 组合到 listen 阶段（3080 被已在跑的
-  旧实例占用 → EADDRINUSE，非升级问题）。升级途中 TUI 一度 startup failed，见下面
-  「0.2.0-rc.1 的两个新坑」。）
-- ⚠️ **dsh 0.2.0-rc.1 的三个新坑**（2026-09-29 实测）：
-  - **profile 依赖必须重装**：0.2.0-rc.1 下 dsh-tui 0.11.2 startup failed
-    ——「profile-backed settings require @deepseek-ai/schemastery >= 3.18.3」，profile 里
-    钉的是 3.18.2；`pnpm update @deepseek-ai/schemastery --depth 9999`（→ 3.18.4）才起得来。
-    ⚠️ 该 update 会重跑 install，事后复查补丁三件事（标记 / vendor 1.1M / node --check）。
-  - **新增 peer 兼容门禁**：bundles 里 peer 范围不含当前 engine 的插件会被
-    `skipping profile bundle "<name>": Plugin … is incompatible with dsh 0.2.0-rc.1`
-    **整包静默跳过**（不崩，功能消失）。（2026-10-12 复核）web profile 这批包已基本
-    跟上：dshmarket@1.66.8、@nanmicoder/dsh-agent-teams@0.1.22（peer 含 0.2.0-rc.2）、
-    dsh-builtin-browser@0.4.2、@tr1v3r/dsh-proxy@0.2.5、dsh-context@0.63.0、
-    dsh-ltm@0.3.0、dsh-quote-followup@0.2.10；仍无适配版的只剩 dsh-fetch-file@0.1.2
-    （需 `dsh plugin allow-version` 显式豁免或弃用）。是否真被门禁，以真 boot 日志里的
-    `skipping profile bundle` 行为准。
-  - ✅ **engine 已停在 0.2.0-rc.2（2026-10-12 复核）**：原先的「别升 rc.2」只对
-    TUI 0.11.2 成立——0.14.0 的 peer 名单每条 `@deepseek-ai/dsh-*` 末尾都追加了
-    `0.2.0-rc.2`，所以 rc.2 不再门禁 TUI。现状：`dsh --version` = 0.2.0-rc.2、
-    TUI 0.14.0 真实 boot 出横幅、全局 pi-ai 实测 0.87.1（换装态未被 npm i -g 打回
-    0.85.x）。历史（2026-09-29 决策）：0.11.2 名单止于 rc.1，当时停在 rc.1 等适配；
-    完整链路仍是 `npm i -g` → 复查 `refresh-pi-ai.sh` → TUI 升版 → 补丁再移植 →
-    真 boot 三 profile。
-  - ⚠️ **client 侧 `settingsScope` 服务已改名为 `configForms`**（2026-09-29 实测）：
-    官方 `dsh-client-ui-settings` 现在 provide `ctx.configForms`（取用面是
-    `ctx.configForms.get(entryId)`）；旧的 `settingsScope` 服务在 0.2.0-rc.1 已不存在
-    （`@linxin666` 系只在服务对象上留了同名属性别名，救不了按服务名 `ctx.settingsScope`
-    取用的代码）。第三方 client 模块若在**模块级 `inject` 里点 `settingsScope`，条目永久
-    pending** → web UI 弹「Failed to load plugins / web boot: N entry did not activate」，
-    本机 @tr1v3r/dsh-proxy **0.2.1 即此症，升 0.2.4 修掉**（其 #7 已把 inject 换成
-    `configForms`；排查口诀：client 侧 pending 看该包 `lib/client.js` 的模块级 `inject`）。
-    `dsh-context`（0.55.0）/`dshmarket` 只是内联 `ctx.inject(['settingsScope'],…)` 等它，
-    不阻塞条目，但它们的设置卡片会静默不出现，等上游改名。
-    改完版本号后 profile 依赖同样要**在 runtime target 重装**才生效（本机 package.json /
-    pnpm-workspace.yaml 是 symlink，改 source 即改 runtime）。
-    验证法：`dsh --profile web --port 0 --no-open` 另起一个探针实例（不抢 3080）看它能否
-    起到 listen + 无 pending 报错；已跑的实例必须重启（client bundle 在 boot 时缓存）+
-    硬刷新页面。
-- ⚠️ **升级 TUI 时必须重做 vimKeys 补丁**：改 `profiles/dsh-tui/package.json` 版本后跑
-  `dsh plugin --profile dsh-tui install`（pnpm），并检查新版 bundle 是否新增
-  路由/namespace（dsh-auth 这类第三方插件可能再次引入冲突）；然后把
-  `patches/@deepseek-harness-tui__dsh-tui@<旧版>.patch` 对新基线重生成（文件名、
-  `pnpm-workspace.yaml` 的 `patchedDependencies` 键同步改版本），`pnpm install` 验证
-  三件事：补丁标记在、`vendor/` 仍为 ~1.1M、`node --check` 过。
-  - ✅ **0.11.2 基线已重做**（2026-09-29）：补丁与键改名为 `...@0.11.2.patch`，5 个文件
-    原 hunks 只有 1 处上下文漂移（`plugin.js` schema 尾部 `}));` → `}), () => {`，
-    其余靠 `patch --fuzz` 原样套上）；重生成后再验证三件事全过。
-  - ✅ **0.13.0 / 0.14.0 基线已重做**（2026-10-06 / 2026-10-12，提交 dd8037c / 55bbf48；
-    惯例是 bump 与补丁放**同一个 commit**）：这两次 `--fuzz` 都套不干净，必须手工补
-    `.rej`。0.14.0 的上游漂移点：caret 被拆成独立片类型（`caretCell` 绘制、pieces 多
-    一个 `caret` 字段，两处 `pieces.map` 渲染链都变了）、卡片标题从 JSX 挪进局部
-    `title` 常量、keymap.js 现在只 import `actionMatches`（补丁的 `vimCanonicalKey`
-    并进同一行）。PromptInput 22 个 hunk 里 6 个 + CommandSuggestions 2 个进 `.rej`；
-    逐条改写后 accent 分支排在 caret/chip 之后（accent 只升级 plain 格）、`title` 成为
-    真 prop 喂 `heading`、Esc 的 skill 浮层分支补回。
-  - ✅ **0.15.0 基线已重做**（2026-10-14，提交 ccc8238）：31 个 hunk 只有 1 个落
-    `.rej`（PromptInput 末尾 piece 构造）。上游漂移点：blank-caret piece 的
-    inverse/caret 加了 `!nativeCursor &&` 守卫；改写时保留守卫、补上两个 accent
-    字段（while 循环里 `accent: kind === ACCENT` 与空 caret piece 的
-    `accent: false`，同一 rej hunk 连带丢了前者）。白拷贝零 `.rej` 且逐字节一致；
-    验收全过（lockfile `patch_hash` = 补丁 sha256 `d17c1b06…`、vendor 1.1M、
-    `node --check`×5、真 boot 出 v0.15.0 横幅）。
-  - **移植手法（2026-10-12 定稿）**：① 把 live 已装的包整份拷两份到临时目录作
-    orig/mod；② 在 mod 里 `patch -p1 --fuzz=3 < 旧补丁`（fuzz 只容忍上下文漂移，改动行
-    不匹配就落 `.rej`）；③ 逐条读 `.rej` 对照上游新代码改写，**别硬套**；④ 生成补丁：
-    两棵树改名成 `a/`、`b/` 后 `git diff --no-index --src-prefix= --dst-prefix= a b`
-    —— 直接得到 `a/lib/... b/lib/...`，不必事后修前缀；⑤ 白拷贝上 `patch -p1 --dry-run`
-    验零 `.rej` 且结果与 mod 逐字节相同；⑥ 换 `patchedDependencies` 键 + 新增
-    `minimumReleaseAgeExclude` 行。
-  - ⚠️ **新补丁文件必须先 `chezmoi apply`**（2026-10-12 踩坑）：pnpm 解析补丁路径是
-    **相对 profile 目录**（`~/.config/dsh/profiles/dsh-tui/patches/`），而该 live 目录归
-    chezmoi 管（文件是 symlink），不先
-    `chezmoi apply --exclude=scripts ~/.config/dsh/profiles/dsh-tui/patches` 就直接
-    `ENOENT … patches/@…@<新版>.patch`。随后在 **live profile** 跑
-    `dsh plugin --profile dsh-tui install --no-frozen-lockfile`（`~/.config` 在 DSH
-    workspace 之外，沙箱下要 danger-full-access）。验收：三件事 + 真 boot（`timeout 15
-    script -q /dev/null dsh --profile dsh-tui` 出横幅）+ 锁文件里 `patch_hash` 等于新
-    补丁的 sha256；已在跑的 TUI 加载的是旧模块，要重启才生效。
-  - ⚠️ **`/update` 会因旧补丁键整批失败**（2026-09-09 实测）：键按精确版本锁定，
-    `/update` 换版本后旧键匹配不到任何依赖，pnpm 11 抛 `ERR_PNPM_UNUSED_PATCH` 中止
-    **整个安装**（manifest/node_modules 保持原样，只有 `minimumReleaseAgeExclude` 被
-    TUI 预置成新版本）→ 打印 resume 命令后退出。`updateTui()` 只预置
-    allowBuilds/release-age，不会改写 patch 键。已给 profile 的 `pnpm-workspace.yaml`
-    加 `allowUnusedPatches: true`：这类升级先装上去（仅 `[WARN] patches were not used`，
-    期间 TUI 跑原版），补丁按上面的流程事后移植；也可用
-    `--config.allowUnusedPatches=true` 临时绕过一次。
-  - ⚠️ **allowBuilds 重复键会整批崩**（2026-09-29 实测）：预置是盲追加——`@google/genai`
-    若已在 `allowBuilds` 里（上次升级加过），`/update` 会再插一行同名键，pnpm 报
-    `[ERROR] duplicated mapping key` 直接退出（manifest/node_modules 原样，只有
-    release-age exclude 被预置）。修复：删掉重复行，再手工 bump 版本 + `pnpm install`。
-    **0.11.2 的 `ensureProfileAllowBuilds` 已按 present 查重**，之后不会再犯。
-- ⚠️ **绝不对这个包跑 `pnpm patch-commit`**：tarball 里的 vendored 嵌套 node_modules
-  （`vendor/dsh-std/**`，运行时 `plugin-spec/registry.js` 真的加载）在重新打包时会被
-  整体丢掉（补丁记为 deleted、装出来 `vendor/` 0B，TUI 变砖）。正确做法：按上面
-  「移植手法」用 `git diff --no-index` 手工生成单文件 diff（两棵树命名成 `a/`、`b/`
-  即可，无需事后修前缀）→ 放进 `patches/` + 挂 `patchedDependencies`（`pnpm patch`
-  只用来拿可编辑目录）。
-- ⚠️ **settings.yaml 目标是 symlink**（settings seam 会运行时改写它，
-  `ui-onboarding`/`pet`/`skin-*` 等分节即其持久化状态）。改 dsh 设置可直接改
-  `~/.config/dsh/settings.yaml`（热加载立即生效），变更会同步落到 chezmoi source；
-  提交前必须审查并区分有意配置与 GUI 自动持久化状态。
-- **`llm-deepseek`（2026-09-10 起本机只配 `maxTokens`）**：settings 分节按字段覆盖
-  entry 配置，只有 `models` 是**数组、整体替换**。dsh **0.1.5-rc.1** 的内置目录已含
-  `deepseek-flash`（= DeepSeek-V4.1-Flash：1M ctx、text+image、带 0.1.5 新增的
-  `systemPromptUpdate: in-history`）+ 三条退役兼容名（`deepseek-v4-flash` /
-  `deepseek-v4-pro` / `deepseek-v4-flash-vision-exp`），所以**不要再手写 models**：
-  手写会连带丢掉 `systemPromptUpdate`（agent loop 靠它决定系统提示词改动是否按
-  in-history 提交，丢了就只有首位 system 消息生效）。本机因此只保留
-  `llm-deepseek.maxTokens: 393216`——内置条目没写 maxTokens，会落路由默认 256000，
-  而官方上限是 384K=393216（API 实测回显 `max_tokens` 合法区间 `[1, 393216]`）。
-  ⚠️ 版本差异：0.1.2-rc.1 的内置目录还是旧三条、**没有** `deepseek-flash`（那时只能
-  手写补上），0.1.5-rc.1 起才免维护。
-  另：V4-Flash / V4-Flash-Vision-Exp 已于 2026-09-10 下线、V4 Pro 于 09-14 12:00
-  起被路由到 V4.1 Flash；退役名（含内测名 `deepseek-v4.1-flash-expires-on-0910`）
-  实测仍被路由到 `deepseek-flash`，所以老会话照跑，只是不该再新选。
-  ⚠️ 与 pi-ai 不同：分节 schema 校验失败不是「保留旧值」而是**注册即抛错、整棵树
-  fail loud**，改完先按 `Config(mergeLayers(base, section))` 验证再让 watcher 加载。
-  ⚠️ **GUI 写盘会重排整个文件**：Models 页/模型选择器写 `agent-default-model` 时，
-  settings writer 按内存里的旧文档回写，会重现**过时注释**（2026-09-10 实测：新写在
-  `agent-default-model` 下的注释被昨天的旧注释覆盖，同时 description 被按 80 列折行）。
-  改完这个分节要复查文本，别只看值。
-  ✅ **entry 层漏抄的 base 字段已补回**（2026-09-29）：dsh-tui bundle 的 llm-deepseek
-  base 是 apiKeyEnv/baseURL/thinking/**reasoningEffort: max**（0.10.2 与 0.11.2 tarball
-  均实测），profile entry 层整体替换此前只带 3 个 → base 的 max 被顶掉；现已在
-  `cordis.patch.yml.tmpl` 补 `reasoningEffort: max` 并 chezmoi apply 到 live（vanilla parity，
-  实测 live 第 88 行生效）。
-- vimKeys 机制：本地 pnpm patch 给 `/vim` NORMAL 态加了逐动作改键（settings
-  `dsh-tui.vimKeys` 分节，colemak 键位见 settings.yaml；补丁只含机制零键位）。
-  上游提案 https://github.com/ccch1mneyyy/dsh-TUI/discussions/777 ，认可后提 PR
-  （fork 分支 `tr1v3r/dsh-TUI:feat/vim-normal-keys`）；合入后可撤本地补丁改用
-  官方设置。（#777 正文 2026-09-06 已修复——首次发帖时 `--body-file` 误存了
-  字面量占位符，勿再犯：GraphQL 传正文用 `-F body=@file`。）
-- **行中 skill 手势补全/高亮**（2026-09-06，同一个 patch 文件里叠加）：
-  内核 dsh-tool-skill 的 pre-step 钩子本来就注入用户消息里**所有**空白边界的
-  `/name` token（SKILL_GESTURE，`matchAll`），所以 `/a /b 一句话` 或
-  `请用 /a 和 /b …` 天然多 skill 同调；缺的只是输入侧 UX。patch 给
-  PromptInput.js 加了 `skillGestureAtCaret`（镜像 @mention 的 caret-token 机制，
-  offset-0 除外——那是命令浮层领地）+ 行中浮层（**只列 skill**，Enter/Tab 只替换
-  该 token 不发送）+ 已知 skill 名的 accent 高亮（`rowHighlightPieces` 三段式，
-  选区/caret 反显优先）。CommandSuggestions.js/.d.ts 加了可选 `title` prop
-  （浮层标题显示「技能」）。上游提案 https://github.com/ccch1mneyyy/dsh-TUI/discussions/780 。
-  升级 TUI 重生成
-  patch 时**两个特性都要重做**（vimKeys + 本特性，改 5 个文件：
-  PromptInput.js、CommandSuggestions.js/.d.ts、dsh-adapter/plugin.js、
-  utils/keymap.js）。
-- pi-ai 升级后：核对 `zai-coding-cn` 目录是否已含 glm-5.3+，若含则 settings.yaml 的
-  models 列表可精简为仅含 `id` 的对象列表（仍是整体替换语义；不能写裸字符串）。
-  **2026-09-23 已做且更进一步**：0.87.1 目录的 glm-5.3 系元数据（131072 maxTokens、
-  low/high/max、supportsReasoningEffort=true）不低于旧手写条目，还多出
-  supportsStrictMode / zaiToolStream 两个 compat 修正——settings 的 zai 段已整段
-  删除 models + 路由级 compat，只留 apiKeyEnv，整路由回落目录（不声明即用目录，
-  比"只列 id 的对象列表"更全，附赠 glm-5.3-highspeed / glm-4.6v）；boot 零告警。
-- **pi-ai 目录换装（2026-09-23 起本机常态，升级 dsh 后必做）**：全局 dsh 树里的
-  `@earendil-works/pi-ai` 是模型目录的**静态快照**；TUI 的 openai-codex /
-  anthropic / xai 路由（dsh-auth 挂载）的模型列表来自它运行时解析出的这一份，
-  不联网刷新。官方路径走不通：dsh-llm-pi-ai 全部已发布版本（至 0.1.7-alpha.1）
-  都锁 pi-ai `^0.85.1`（0.x caret 不跨 minor）、dsh-auth 的 `modelOverrides`
-  缺 id 即 boot 抛错、settings 又不能声明 openai-codex（见上注册冲突坑）——
-  唯一立即生效的手段是物理替换目录：跑 `scripts/refresh-pi-ai.sh [version]`
-  （下载/预验全在临时目录完成、留 `.bak` 上一版备份、失败自动回滚、换后打印
-  各路由模型增删 diff；macOS 自带 bash 3.2 吞多字节字符，脚本里变量一律加
-  花括号）。⚠️ `npm i -g @deepseek-ai/dsh` 会整树重建、还原成 0.85.x 并删掉
-  .bak——**升级 dsh 后重跑本脚本**；`/update` 与 `dsh plugin` 只动 profile，
-  不受影响。换装后须重启会话（模型注册表 boot 时构建）。首次换装 0.85.1→
-  0.87.1：codex 路由 +gpt-6-luna/gpt-6-sol、−gpt-5.4/gpt-5.4-mini；zai 目录
-  自此自带 glm-5.3+（上一条的精简条件已满足，settings 覆盖优先、不改也无害）。
-  2026-09-29 升 engine 0.2.0-rc.1 后按上述流程重跑一次（npm i -g 已把树还原成
-  0.85.1）：0.85.1→0.87.1，模型增删与首次完全一致，`.bak-0.85.1` 已在位。
-  原理与「为什么 npm i --no-save 无效（arborist 把 0.85.1 嵌进
-  dsh-llm-pi-ai/node_modules，解析先命中旧副本）」见脚本头注释。
-- ⚠️ **桌面版 pi-ai 模型列表（0.1.7-rc.2）**：app.asar 自带 pi-ai 0.85.1，
-  与 `scripts/refresh-pi-ai.sh` 换装的全局 CLI/Web 0.87.1 是两份目录；换装全局目录
-  **不会刷新桌面目录**。桌面的 `profiles/desktop/cordis.patch.yml` 若要限定
-  `openai-codex.models`，必须写对象数组（如 `- id: gpt-6-astra`），不能写裸字符串：
-  `dsh-llm-pi-ai` 的 schema 要求每项有字符串 `id`，否则整个 `llm-pi-ai` 配置无效，
-  `zai-coding-cn` / `traex` / `openai-codex` 一起消失，界面只剩 DeepSeek。
-  `models` 会**整体替换**目录；目录已有的模型仅列 `id` 可继承元数据，桌面目录没有的
-  `gpt-6-luna` / `gpt-6-sol` 必须显式补 `contextWindow`、`maxTokens`、`input`、
-  `reasoningEfforts`，否则落到 262144/32768 等兜底值。当前桌面只保留
-  gpt-6-astra、gpt-6-luna、gpt-6-sol、gpt-5.6-sol；源文件与 live 文件是独立副本，
-  GUI 会写 live 文件，勿用源文件整份覆盖其余运行时设置。
-- **桌面版（GUI）的 DSH_HOME（2026-09-27 起与 CLI 统一到 `~/.config/dsh`）**：桌面 app
-  （`~/.dsh` 是它的默认 home）解析顺序是 *显式配置 > `$DSH_HOME` > `~/.dsh`*，且**没有 UI
-  设置项也没有启动参数**；macOS GUI 进程不继承 shell 环境，所以 `.zsh/env.zsh` 里的
-  `export DSH_HOME` 对它无效。**默认 home 另由 chezmoi 的 `symlink_dot_dsh.tmpl`
-  管理为 `~/.dsh → ~/.config/dsh`**，即使 GUI 域环境变量未注入或登录项抢先启动，
-  也会落到同一个物理目录。环境变量注入仍保留作为显式 home 设置，由 chezmoi 管理的
-  `Library/LaunchAgents/local.dsh.home-env.plist.tmpl`（→ `~/Library/LaunchAgents/
-  local.dsh.home-env.plist`，模板渲染 `{{ .chezmoi.homeDir }}`，**不写死用户名**）
-  在登录时执行 `launchctl setenv DSH_HOME <homeDir>/.config/dsh`，之后从 Dock/Finder/
-  Spotlight 启动的 app 都继承它；`open -a "DeepSeek Harness" --env DSH_HOME=...`
-  只对单次启动有效（app 已在跑时参数被忽略，必须先 Cmd-Q）。
-  - ⚠️ **`launchctl getenv DSH_HOME` 在 DSH 自己的 shell 里读不到**（与 GUI 域不是同一个
-    bootstrap namespace，实测返回空但域里其实已生效）；可靠验证是 `launchctl print
-    gui/$(id -u)/local.dsh.home-env` 的 `inherited environment`，或 GUI 启动的会话里
-    `env | grep DSH_HOME`。
-  - ⚠️ **首次部署先迁移**：`~/.dsh` 若仍是实目录，**不要直接对它 chezmoi apply**。
-    在独立终端、Cmd-Q 完全退出桌面版后，先运行
-    `bash scripts/dsh-migrate-desktop-home.sh --dry-run --link` 检查计划，再运行
-    `bash scripts/dsh-migrate-desktop-home.sh --link`。脚本仅复制缺失会话/状态；目标同名
-    文件一律保留，已有 desktop profile 与 memory 作为整体保留，不混装依赖或 SQLite。
-    然后把旧目录改名为 `~/.dsh.backup-<UTC时间>-<pid>`，保留所有冲突与凭据，再仅部署
-    `.dsh` 链接（排除 apply scripts，不覆盖整个 dsh 配置）。独立记忆库与同名会话日志
-    不自动合并，需在备份中人工审查；备份含秘密，不提交。进程查询失败时拒绝迁移。
-  - `scripts/dsh-migrate-desktop-home.sh` 默认只复制、不切换目录；`--force` 只允许预复制，
-    不能与 `--link` 同用。源/目标为同一物理目录时直接退出，链接部署后重跑安全。
-    回滚时先停 app，移开软链接并恢复备份，同时停用 chezmoi 的链接规则；仅清除
-    `DSH_HOME` 不再能回滚。登录项竞态由链接兜底，首次部署后从 Dock 手动重启 app。
-  - 桌面版对 `settings.yaml` 的态度随版本翻转：0.1.6 不读（未挂 `dsh-settings-file`）；
-    **0.1.7-rc.2 起主动导入并没收**（见上方 settings.yaml 节的事故记录）。它的配置
-    全部落在 `~/.config/dsh/profiles/desktop/cordis.patch.yml`。
-- settings.yaml 是热加载的，但 TUI 模型选择器建议重启后查看；`/model` 手动切模型。
-- 官方文档在安装包内：`@deepseek-ai/dsh/README.zh.md`、各插件包 `README.zh.md`
-  （`dsh-llm-pi-ai`、`dsh-settings-file`、`dsh-agent-default-model` 等）；
-  上游仓库：https://github.com/deepseek-ai/deepseek-harness 、https://github.com/ccch1mneyyy/dsh-TUI 。
+- 活跃分支 `dev`；提交遵循 Conventional Commits（`chore(dsh/…)`、`fix(dsh)`）。
+- 秘密与运行时状态一律走 `dsh/.gitignore`；**chezmoi 不读它**，新增运行时路径必须同步根
+  `.chezmoiignore`（两者当前语义等价，只是 glob 写法不同）。ignore 只阻止以后管理，不会拆除已部署的 symlink；若曾被
+  管理，先停 DSH、保全状态，再物化目标并清理 source 副本。gitignore 行内不支持 `#` 尾注释。
+- `skin-center-active.json` 是 source 普通文件、部署为 symlink，DSH 运行时写入会直接反映到
+  source。新增的运行时目录出现为 `??` 时先判断是否状态目录 → 补 ignore，
+  **不要随手 `git add`**。绝对路径不得写死 macOS 用户名（用户名即雇主名，公开仓库）。

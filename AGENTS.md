@@ -13,12 +13,8 @@ most files there are symlinks into the source repo, so editing a target file
 edits the repo directly. Only `.tmpl` templates are rendered copies — edit
 those with `chezmoi edit <target>`.
 
-`~/.config/.git.retired` is the frozen `gitdir` of the old in-place checkout
-(renamed 2026-08-29 during cleanup; its `dev` history matches `dotfiles.git`
-at `ca94b4f` — nothing unique). It is a rollback hatch only; safe to delete
-once stable. `~/.config/CLAUDE.md → AGENTS.md` is a local pair, deliberately
-NOT chezmoi-managed (see `.chezmoiignore`) — keep it in sync manually with the
-source-root `AGENTS.md`. Everything else in `~/.config` is deployed symlinks
+The source-root `AGENTS.md` / `CLAUDE.md` are repo-only and deliberately NOT
+deployed (see `.chezmoiignore`). Everything in `~/.config` is deployed symlinks
 plus host-local, untracked state (caches, app data) — normal and not part of
 the repo.
 
@@ -34,7 +30,9 @@ This repo uses **git-crypt**. Paths in `.gitattributes` are encrypted at rest in
 `dot_config/adguard-home/conf/**`, `dot_config/pihole/.pihole.env`,
 `dot_config/emby/.env`, `dot_config/karakeep/.env`,
 `dot_config/himalaya/config.toml`, `dot_config/ortie/config.toml`,
-`dot_trae/traecli.toml`.
+`dot_config/kitty/sessions/ssh.conf`, `dot_config/hosts/**`,
+`dot_config/raycast/ai/private_providers.yaml`, `dot_trae/traecli.toml`,
+`dot_zshenv.tmpl`.
 
 - After a fresh clone: `git-crypt unlock` (once per clone) before any
   `chezmoi apply`, otherwise chezmoi would deploy ciphertext.
@@ -85,7 +83,9 @@ without root, a TTY, or package-manager network access.
 Linux validation is split by responsibility: `scripts/test_linux_containers.sh`
 tests real package bootstrap, while `scripts/test_chezmoi_containers.sh` clones a
 locked repository and tests init/apply/verify/idempotence across Ubuntu, Debian,
-and Arch. The latter enumerates effective Git attributes for every tracked file,
+and Arch (externals are pre-cloned from this machine's live external clones —
+run `chezmoi apply` once before testing). The latter enumerates effective Git
+attributes for every tracked file,
 requires each git-crypt file to be ciphertext, ignores its exact target, and must
 never deploy ciphertext. It tests committed HEAD and rejects dirty deployable
 source paths instead of silently testing stale code.

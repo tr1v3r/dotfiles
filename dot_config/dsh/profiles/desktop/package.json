@@ -2,6 +2,8 @@
   "name": "dsh-profile-desktop",
   "private": true,
   "dependencies": {
+    "@deepseek-ai/dsh-subagent-claude-code": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subagent-codex": "0.2.2-rc.5",
     "@linxin666/dsh-liangshen": "^0.4.3",
     "@tr1v3r/dsh-ltm": "0.3.3",
     "@tr1v3r/dsh-proxy": "^0.2.5",
@@ -16,9 +18,16 @@
         "@tr1v3r/dsh-ltm",
         "dsh-quote-followup",
         "dsh-context",
-        "@deepseek-ai/dsh-experimental-agent-team-profile",
         "@deepseek-ai/dsh-experimental-auto-review",
-        "@tr1v3r/dsh-proxy"
+        "@tr1v3r/dsh-proxy",
+        "@deepseek-ai/dsh-experimental-voice-input-bundle",
+        "@deepseek-ai/dsh-cua-bundle",
+        "@deepseek-ai/dsh-deepseek-chat-import",
+        "@deepseek-ai/dsh-subagent-codex",
+        "@deepseek-ai/dsh-subagent-claude-code",
+        "@deepseek-ai/dsh-experimental-forge-bundle",
+        "@deepseek-ai/dsh-experimental-inspector-profile",
+        "@deepseek-ai/dsh-experimental-session-titles-bundle"
       ]
     }
   }
