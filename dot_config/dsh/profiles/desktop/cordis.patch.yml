@@ -4,9 +4,9 @@
 - id: agent-default-model
   name: "@deepseek-ai/dsh-agent-default-model"
   config:
-    provider: zai-coding-cn
-    model: glm-5.3
-    reasoningEffort: high
+    provider: deepseek-official
+    model: deepseek-flash
+    reasoningEffort: max
 - id: ui-settings-account
   name: "@deepseek-ai/dsh-client-ui-settings-account"
   config:
@@ -412,3 +412,14 @@
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
+- id: subagent-model-selection-settings
+  name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
+  config:
+    enabled: true
+    allowedModels:
+      - provider: openai-codex
+        model: gpt-6.1-sol
+      - provider: zai-coding-cn
+        model: glm-5.3
+      - provider: deepseek-account
+        model: deepseek-flash
