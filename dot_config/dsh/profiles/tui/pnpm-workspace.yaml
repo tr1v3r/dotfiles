@@ -19,7 +19,7 @@ minimumReleaseAgeExclude:
   # Own scope: exempt every version, so upgrading @tr1v3r/* never needs a new
   # exact-version entry here (pnpm rejects semver ranges in this list).
   - '@tr1v3r/*'
-  - '@deepseek-harness-tui/dsh-tui@0.20.2 || 0.20.1'
+  - '@deepseek-harness-tui/dsh-tui@0.20.1 || 0.20.2 || 0.21.2'
 
 nodeLinker: hoisted
 
@@ -53,4 +53,3 @@ ignoredOptionalDependencies:
   - '@anthropic-ai/claude-agent-sdk-linux-x64-musl'
   - '@anthropic-ai/claude-agent-sdk-win32-arm64'
   - '@anthropic-ai/claude-agent-sdk-win32-x64'
-
