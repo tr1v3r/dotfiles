@@ -55,16 +55,17 @@
           - id: glm-4.6v
       # models 是对象数组、整体替换目录；已收录模型继承 pi-ai 1.3.0 元数据。
       # 只保留 GPT-6 及更新的系列，GPT-5.x 不再出现在选择器。
-      # 新模型容量采用 2026-12-02 Codex 目录的默认预算，而非公开 API 的 1.05M。
+      # 上下文采用 Codex 默认预算：6.3 Astra 为 272K，不使用公开 API 的 1.05M。
+      # GPT-6.3 Astra 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.3-astra
       # GPT-6.2 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.2-sol
       # https://developers.openai.com/api/docs/models/gpt-6.2-astra
-      # DSH 0.2.2-rc.5 暂不支持 ultra；不提供 off（6.2 拒绝 none）。
+      # 适配器仅支持文本/图片与 low..max；不声明 ultra、persistent 或 off。
       openai-codex:
         models:
-          - id: gpt-6.2-sol
-            name: GPT-6.2 Sol
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
             api: openai-codex-responses
-            contextWindow: 500000
+            contextWindow: 272000
             maxTokens: 128000
             input: [text, image]
             reasoningEfforts: &codex-efforts
@@ -73,6 +74,13 @@
               high: high
               xhigh: xhigh
               max: max
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
           - id: gpt-6.2-astra
             name: GPT-6.2 Astra
             api: openai-codex-responses

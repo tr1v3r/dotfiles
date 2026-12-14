@@ -22,7 +22,31 @@
 - id: llm-pi-ai
   config:
     providers:
-      openai-codex: {}
+      # pi-ai 1.9.0 未收录 6.3 Astra；显式列表整体替换，但保留此前的内置模型。
+      openai-codex:
+        models:
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
+            api: openai-codex-responses
+            contextWindow: 272000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts:
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+          - id: gpt-6.2-sol
+          - id: gpt-6.2-astra
+          - id: gpt-6.1-terra
+          - id: gpt-6.1-sol
+          - id: gpt-6-astra
+          - id: gpt-6-sol
+          - id: gpt-6-luna
+          - id: gpt-5.6-terra
+          - id: gpt-5.6-sol
+          - id: gpt-5.6-luna
       # zai（GLM）：pi-ai 0.87.1 目录原生含 glm-5.3 系，只需 apiKeyEnv，不写 models
       #（手写 models 是整体替换，会丢目录附带的 compat 修正）。
       zai-coding-cn:

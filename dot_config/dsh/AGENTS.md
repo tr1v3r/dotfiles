@@ -114,9 +114,10 @@ gitignore 且在根 `.chezmoiignore` 镜像，**不要 `git add`**。home 级 `~
   512000 上下文、最大输出 128K），已收录模型继承元数据。旧的 pi-ai 物理换装与目录回填**已退役**；
   模型缺失先查官方目录与适配器配置。
 - **Codex 模型列表（用户 2026-12-02 决定）**：TUI/desktop 通过 `openai-codex.models` 显式声明
-  GPT-6.2 Sol/Astra、6.1 Terra/Sol、6 Astra/Sol/Luna 共 7 个；**GPT-6 以下一律不列出**。新模型显式
-  写 Codex 协议、text/image、128000 输出、`low/medium/high/xhigh/max`（DSH 不支持 ultra）。
-  上下文以 Codex 缓存默认值为准（6.2 Sol / 6.1 Terra 500000，6.2 Astra 272000），不套公开 API 的值。
+  GPT-6.3 Astra、6.2 Sol/Astra、6.1 Terra/Sol、6 Astra/Sol/Luna 共 8 个；**GPT-6 以下一律不列出**。
+  Web 也声明 6.3 Astra 并保留原有内置模型。新模型显式写 Codex 协议、text/image、128000 输出、
+  `low/medium/high/xhigh/max`（DSH 0.3.0-rc.1 不提供 ultra、persistent 或音视频输入）。
+  上下文以 Codex 缓存默认值为准（6.2 Sol / 6.1 Terra 500000，6.3 / 6.2 Astra 272000），不套公开 API 的值。
   profile 的 `reasoningEfforts` 须**省略 `off`**（写 `off: null` 反而会提供关闭选项）。
   `models` 是对象数组、整体替换；已收录模型继承元数据。desktop 的 source 与 live 是独立副本，
   部署时只同步 Codex 段与认证分工，**不得整份覆盖**其它运行时设置。

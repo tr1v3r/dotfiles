@@ -27,17 +27,18 @@
   config:
     providers:
       # Codex 官方授权；models 整体替换目录，只保留 GPT-6 及更新的系列。
-      # 2026-12-02 Codex models_cache：6.2 Sol / 6.1 Terra 默认 500K，6.2 Astra 272K。
+      # Codex 缓存默认上下文：6.2 Sol / 6.1 Terra 为 500K，6.3 / 6.2 Astra 为 272K。
+      # GPT-6.3 Astra 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.3-astra
       # GPT-6.2 最大输出 128K：
       # https://developers.openai.com/api/docs/models/gpt-6.2-sol
       # https://developers.openai.com/api/docs/models/gpt-6.2-astra
-      # DSH 0.2.2-rc.5 不支持 ultra；只提供 low..max，且不提供 off。
+      # 适配器仅支持文本/图片与 low..max；不声明 ultra、persistent 或 off。
       openai-codex:
         models:
-          - id: gpt-6.2-sol
-            name: GPT-6.2 Sol
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
             api: openai-codex-responses
-            contextWindow: 500000
+            contextWindow: 272000
             maxTokens: 128000
             input: [text, image]
             reasoningEfforts: &codex-efforts
@@ -46,6 +47,13 @@
               high: high
               xhigh: xhigh
               max: max
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
           - id: gpt-6.2-astra
             name: GPT-6.2 Astra
             api: openai-codex-responses
