@@ -4,10 +4,12 @@
 dotfiles 仓库（`tr1v3r/dotfiles`，活跃分支 `dev`）的一部分。根目录 `AGENTS.md` 描述整个
 仓库；本文件只写**当前有效的规则**。按日期的事故、版本 saga、已退役流程与已移除补丁在
 [`notes/history.md`](notes/history.md)——那里不是操作指令，引用前核对版本。
-版本现状（2026-12-07 核对）：dsh **0.2.2-rc.5**——CLI 与桌面 app 是同一份安装
-（`/Applications/DeepSeek Harness.app`，CLI 入口在其 `Resources/runtime/cli/bin/dsh`，插件包在
-`app.asar`；fnm 下已无全局 dsh）、TUI **0.20.2**。web profile 的依赖在 2026-11-26 重装机器后
-一直缺失，**2026-12-07 已重装并真实验证**（全部条目激活）。
+版本现状（2026-12-23 核对）：dsh **0.3.0-rc.3**（桌面 app 自带 runtime）——CLI 与桌面 app
+是同一份安装（`/Applications/DeepSeek Harness.app`，CLI 入口在其
+`Resources/runtime/cli/bin/dsh`，插件包在 `app.asar`；fnm 下已无全局 dsh）；
+TUI **0.21.3**（经精确版本豁免跑在 0.3.0-rc.3 上，见「升级与验证」）、hooks **0.3.0-rc.3**、
+claude-agent-sdk **0.3.287**。web profile 的依赖在 2026-11-26 重装机器后一直缺失，
+**2026-12-07 已重装并真实验证**（全部条目激活）。
 
 ## 这是什么
 
@@ -149,6 +151,12 @@ gitignore 且在根 `.chezmoiignore` 镜像，**不要 `git add`**。home 级 `~
   web 当前为空）。`dsh-quote-followup` **0.2.12 起 engines 覆盖整条 0.2.2 线**（`<0.2.3-0`），不再需要
   豁免；0.2.3+ 需重新验证后发版。`dsh-at-file` / `download`（= dsh-fetch-file）在 web patch 里
   `disabled: true` 顶住，fetch-file 启动时仍会报一行 skipping，属预期；上游发适配版后再处理。
+- ⚠️ **当前 TUI 0.21.3 在 dsh 0.3.0-rc.3 上是精确版本豁免态（2026-12-23）**：TUI 0.21.3 的
+  peer 只声明到 `0.3.0-rc.2`，上游 issue ccch1mneyyy/dsh-TUI#2246 仍 open；tui 的 live
+  `compatibility.json` 记录了 `@deepseek-harness-tui/dsh-tui@0.21.3` → `0.3.0-rc.3` 的豁免
+  （live 运行时文件，不进 source；dsh 再升级会失效）。真实 PTY boot 通过（`dsh-tui v0.21.3` /
+  `dsh-core v0.3.0-rc.3` 横幅），`--dump-config` 只剩 TUI bundle 自带的 `tool-ralph` /
+  `tool-subagent-list-agents` 两条 `entry not found` 警告。上游发布支持 rc.3 的版本后升级并删掉豁免。
 - ⚠️ **被拒绝的 `dsh plugin` 操作会把 profile 的 `package.json` symlink 物化成普通副本**（它用
   快照回滚），之后改源不再生效、两边各自漂移。任何 `dsh plugin` 失败后必查
   `ls -la ~/.config/dsh/profiles/<p>/package.json` 还是 symlink，不是就
