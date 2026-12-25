@@ -64,5 +64,16 @@
   },
   "skipWorkflowUsageWarning": true,
   "effortLevel": "xhigh",
+  "apiKeyHelper": "{{ .chezmoi.homeDir }}/.claude/glm-api-key.sh",
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+    "API_TIMEOUT_MS": "3000000",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3-flash",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.4[1m]",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.4[1m]",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "glm-5.4[1m]",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "glm-5.3-flash",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "512000"
+  },
   "hooks": {"SessionStart":[{"matcher":"*","hooks":[{"type":"command","command":"bash '{{ .chezmoi.homeDir }}/.claude/hooks/herdr-agent-state.sh' session","timeout":10}]}]}
 }
