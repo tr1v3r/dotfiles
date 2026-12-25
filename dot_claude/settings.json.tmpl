@@ -75,5 +75,20 @@
     "CLAUDE_CODE_SUBAGENT_MODEL": "glm-5.3-flash",
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "512000"
   },
+  "modelPicker": {
+    "replaceBuiltInOptions": true,
+    "options": [
+      {
+        "model": "glm-5.4[1m]",
+        "label": "GLM-5.4 (1M context)",
+        "description": "GLM-5.4 flagship with 1M context (Coding Plan)"
+      },
+      {
+        "model": "glm-5.3-flash",
+        "label": "GLM-5.3-Flash",
+        "description": "GLM-5.3-Flash (multimodal, cheap tier)"
+      }
+    ]
+  },
   "hooks": {"SessionStart":[{"matcher":"*","hooks":[{"type":"command","command":"bash '{{ .chezmoi.homeDir }}/.claude/hooks/herdr-agent-state.sh' session","timeout":10}]}]}
 }
