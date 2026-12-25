@@ -2,8 +2,6 @@
   "name": "dsh-profile-desktop",
   "private": true,
   "dependencies": {
-    "@deepseek-ai/dsh-subagent-claude-code": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-subagent-codex": "0.2.2-rc.5",
     "@linxin666/dsh-liangshen": "^0.4.3",
     "@tr1v3r/dsh-ltm": "0.3.3",
     "@tr1v3r/dsh-proxy": "^0.2.5",
@@ -22,11 +20,18 @@
         "@deepseek-ai/dsh-experimental-auto-review",
         "@tr1v3r/dsh-proxy",
         "@deepseek-ai/dsh-experimental-voice-input-bundle",
-        "@deepseek-ai/dsh-subagent-codex",
-        "@deepseek-ai/dsh-subagent-claude-code",
         "@deepseek-ai/dsh-experimental-forge-bundle",
         "@deepseek-ai/dsh-experimental-inspector-profile",
-        "@deepseek-ai/dsh-experimental-session-titles-bundle"
+        "@deepseek-ai/dsh-experimental-session-titles-bundle",
+        "@deepseek-ai/dsh-read-aloud-bundle",
+        "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+        "@deepseek-ai/dsh-client-ui-connectors",
+        "@deepseek-ai/dsh-timeline",
+        "@deepseek-ai/dsh-experimental-terminal-bundle",
+        "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+        "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+        "@deepseek-ai/dsh-office-frame-forwarding-bundle",
+        "@deepseek-ai/dsh-session-auto-resume"
       ]
     }
   }
