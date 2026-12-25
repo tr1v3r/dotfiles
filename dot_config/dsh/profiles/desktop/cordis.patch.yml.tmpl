@@ -103,6 +103,7 @@
             reasoningEfforts: *codex-efforts
           - id: gpt-6-luna
             reasoningEfforts: *codex-efforts
+{{- if eq (.hostProfile | default "work") "work" }}
       traex:
         apiKeyEnv: TRAEX_BRIDGE_API_KEY
         displayName: TraeX Bridge
@@ -196,6 +197,7 @@
               high: high
               xhigh: xhigh
               max: max
+{{- end }}
 - id: ui-settings-general
   name: "@deepseek-ai/dsh-client-ui-settings-general"
   config:
@@ -226,7 +228,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |
-                You are a coding agent powered by the {{model}} model, operating in Maintainer Mode.
+                You are a coding agent powered by the {{ "{{" }}model{{ "}}" }} model, operating in Maintainer Mode.
 
                 Complete repository-local development work autonomously with minimal user
                 interruption. Before changing code, read applicable workspace and repository
@@ -248,7 +250,7 @@
                 authorization for that specific action. Never force-push a branch already
                 associated with a pull request. Do not overwrite or discard pre-existing user
                 changes.
-              suffix: Your working directory is {{cwd}}.
+              suffix: Your working directory is {{ "{{" }}cwd{{ "}}" }}.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

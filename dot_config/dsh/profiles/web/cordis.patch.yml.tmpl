@@ -14,7 +14,7 @@
 # there (zai-coding-cn never registered). This profile has no dsh-auth, so
 # the entry-level route merges with the settings section per provider.
 #
-# 2026-09-28 起 zai-coding-cn / traex 也常驻 entry 层（同 settings.yaml 分节等值）：
+# 2026-09-28 起 zai-coding-cn 也常驻 entry 层（同 settings.yaml 分节等值）：
 # 桌面版 0.1.7-rc.2 的 settings 导入器在每次 boot/config-reload 时都会把
 # $DSH_HOME/settings.yaml 无条件改名成 .imported 并只按它的 entry 体系吸收，
 # legacy 文件随时会消失；entry 层是本 profile 自己的 patch，不受影响。
@@ -51,6 +51,7 @@
       #（手写 models 是整体替换，会丢目录附带的 compat 修正）。
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
+{{- if eq (.hostProfile | default "work") "work" }}
       # traex_bridge：本机 Trae→OpenAI 网关（127.0.0.1:8317，openai-responses 协议），
       # 复用 ~/.trae 授权。pi-ai 目录没有这些模型，必须整段手写；maxTokens 必须显式
       # 声明，否则落 harness 兜底 32768 长输出中途截断。
@@ -147,6 +148,7 @@
               high: high
               xhigh: xhigh
               max: max
+{{- end }}
 
 # 同上（entry 层兜底）：deepseek 官方路由只抬输出上限（384K=393216，API 实测），
 # 不写 models（内置目录已含 deepseek-flash）。

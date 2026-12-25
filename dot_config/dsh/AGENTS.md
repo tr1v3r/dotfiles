@@ -44,7 +44,7 @@ gitignore 且在根 `.chezmoiignore` 镜像，**不要 `git add`**。home 级 `~
   **不要编辑**）、`cordis.patch.yml`（用户 patch 层，**编辑这个**）。CLI 三个 profile 的源文件是
   `cordis.patch.yml.tmpl`（chezmoi 渲染 `{{ .chezmoi.homeDir }}`），live 是**渲染副本不是 symlink**：
   改源后要 `chezmoi apply`，直接改 live 会与源漂移（**但 live 也会被 DSH 自己改写**，见
-  「配置持久化」）。desktop 的是普通文件（GUI 会直接写 live）。
+  「配置持久化」）。desktop 的源文件也是 `cordis.patch.yml.tmpl`；live 仍是普通文件（GUI 会直接写 live）。
 - 叠加顺序：各 bundle 的 patch → profile 的 `cordis.patch.yml` → `$DSH_HOME/cordis.patch.yml`
   → `--patch`。patch 按 `id` 定位、**整体替换 `config`**（无字段级合并），后写的赢；因此 bundle
   默认字段（如 TUI 的 preset / workspace / sessionId / backend 启动变量映射）必须显式保留。
@@ -95,6 +95,8 @@ gitignore 且在根 `.chezmoiignore` 镜像，**不要 `git add`**。home 级 `~
 | `deepseek-official` | `llm-deepseek`（官方原生） | `DEEPSEEK_API_KEY` / 官方账号服务 |
 | `anthropic`（Claude 订阅） | `dsh-tui-auth`（TUI 包内 `./oauth`，**第三方**） | `$DSH_HOME/dsh-auth/credentials.json` |
 | `openai-codex`、`github-copilot`、`zai-coding-cn`、`traex` | `llm-pi-ai`（官方） | `.credentials.yaml` 的 `llm-pi-ai/<route>` |
+
+- `traex` 只给 `hostProfile=work` 的主机：四个 profile 的 `traex` provider 段和 secrets 的 `TRAEX_BRIDGE_API_KEY` 导出都包在 `{{ if eq (.hostProfile | default "work") "work" }}` 模板条件里；personal 主机（如本机 Mac）渲染结果不含 traex。
 
 - `dsh-tui-auth` 无法单独卸载，只能 `disabled: true`；**`providers` 必须显式限定为
   `[anthropic]`**，省略则默认还挂 Codex/xAI，造成冲突。xAI 两边都不声明。
