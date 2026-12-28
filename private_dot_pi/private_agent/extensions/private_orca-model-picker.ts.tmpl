@@ -1,0 +1,61 @@
+// Filter only Orca's Pi model picker response. Keep Pi's registry, current
+// model, set_model and session history intact, including hidden model IDs.
+const hidden = new Set([
+  'openai-codex/gpt-5.6-luna', 'openai-codex/gpt-5.6-sol', 'openai-codex/gpt-5.6-terra',
+  'openai-codex/gpt-6-astra', 'openai-codex/gpt-6-luna', 'openai-codex/gpt-6-sol',
+])
+for (const id of ['GPT-5.6-Luna','GPT-5.6-Sol','GPT-5.6-Terra','GPT-6-Astra']) {
+  hidden.add('traex/' + id)
+  hidden.add('traex/' + id + '[1m]')
+}
+
+function pickerModels(models) {
+  const seeds = ['traex/Doubao-Seed-2.2-turbo', 'traex/Seed-Code-UltraFast']
+  return models.filter(m => {
+    const key = m.provider + '/' + m.id
+    const display = m.provider === "traex" ? key + " " + (m.name ?? "") : key
+    if (hidden.has(key) || /coze/i.test(display)) return false
+    return !/seed/i.test(display) || seeds.some(seed => key === seed || key === seed + '[1m]')
+  }).map(m => {
+    // Normalize only the serialized picker response after each registry refresh.
+    const name = (m.name || m.id).replace(/^(?:\[(?:traex|deepseek|openai-codex|zai|zai-coding-cn)\]\s*)+/i, '')
+    return { ...m, name: m.provider === 'traex' ? '[traex] ' + name : name }
+  })
+}
+
+export default function (pi) {
+  const args = process.argv
+  const rpc = args.includes('--mode=rpc') || args[args.indexOf('--mode') + 1] === 'rpc'
+  const chat = args.some(a => a.includes('/pi-native-chat/'))
+  const probe = ['--no-session','--no-tools','--no-mcp'].every(a => args.includes(a))
+  const env = process.env
+  const orca = (env.ORCA_USER_DATA_PATH && env.ORCA_APP_VERSION) || (env.ORCA_USER_DATA && env.ORCA_VERSION)
+  if (!rpc || !(chat || probe) || !orca) return
+  // Pi 1.11 returns getAvailableSnapshot() directly as data.models.
+  // A serialization hook on a fresh array keeps every model available to
+  // Pi internally, including model resolution, cycling and session resume.
+  let restore
+  pi.on('session_start', (_,ctx) => {
+    const runtime = ctx.modelRegistry.runtime
+    if (typeof runtime?.getAvailableSnapshot !== 'function') return
+    restore?.()
+    const original = runtime.getAvailableSnapshot
+    const wrapped = function (...args) {
+      const models = original.apply(this,args)
+      if (!Array.isArray(models)) return models
+      const result = models.slice()
+      Object.defineProperty(result, 'toJSON', {
+        value(key) {
+          if (key !== 'models') return models
+          return pickerModels(models)
+        }
+      })
+      return result
+    }
+    runtime.getAvailableSnapshot = wrapped
+    restore = () => {
+      if (runtime.getAvailableSnapshot === wrapped) runtime.getAvailableSnapshot = original
+    }
+  })
+  pi.on('session_shutdown', () => restore?.())
+}

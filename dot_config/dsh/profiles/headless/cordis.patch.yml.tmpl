@@ -1,16 +1,23 @@
+# 联网搜索使用 DeepSeek Search API；网页抓取使用本地 HTTP。
+- id: web
+  config:
+    searchProvider: deepseek-search-api
+    fetchProvider: http
+
 # Your patch layer for this dsh profile, applied after every bundle layer:
 # a top-level YAML array of loader patch entries (id-targeted config
 # overrides, disables, and insert lists; `!!js` expressions allowed).
 #
 # 2026-09-28 LLM 路由 entry 层兜底：桌面版 0.1.7-rc.2 的 settings 导入器会在
 # boot/config-reload 时无条件把 $DSH_HOME/settings.yaml 改名 .imported 吸收掉，
-# legacy 分节随时消失，故 zai/traex 提供方与 deepseek 上限常驻本 patch 层。
+# legacy 分节随时消失，故 zai 提供方与 deepseek 上限常驻本 patch 层。
 - id: llm-pi-ai
   config:
     providers:
       # zai（GLM）：pi-ai 0.87.1 目录原生含 glm-5.3 系，只写 apiKeyEnv，不写 models。
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
+{{- if eq (.hostProfile | default "work") "work" }}
       # traex_bridge：本机 Trae→OpenAI 网关（127.0.0.1:8317，openai-responses），
       # pi-ai 目录没有这些模型，整段手写；maxTokens 显式声明防 32768 截断。
       traex:
@@ -106,6 +113,7 @@
               high: high
               xhigh: xhigh
               max: max
+{{- end }}
 
 # deepseek 官方路由只抬输出上限（384K=393216），不写 models。
 - id: llm-deepseek
@@ -118,22 +126,3 @@
     provider: deepseek-official
     model: deepseek-flash
     reasoningEffort: high
-
-- insert:
-    - id: mcp-firecrawl
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: firecrawl
-        transport: stdio
-        # 绝对路径：GUI/launchd 拉起的 dsh（com.dsh.doctor）PATH 里没有 fnm，裸 npx spawn 失败
-        command: {{ .chezmoi.homeDir }}/.local/share/fnm/aliases/default/bin/npx
-        args:
-          - -y
-          - firecrawl-mcp@3.24.0
-        env:
-          FIRECRAWL_API_URL: http://127.0.0.1:3002
-          NPM_CONFIG_CACHE: !!js process.env.HOME + '/.cache/dsh-npm'
-          # 默认 registry 未同步该包（3.24.0 起长期缺失），此 npx 子进程单独走公共 npm
-          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
-        toolCallTimeoutMs: 180000
-        failOnStartupError: false

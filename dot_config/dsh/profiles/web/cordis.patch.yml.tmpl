@@ -1,3 +1,9 @@
+# 联网搜索使用 DeepSeek Search API；网页抓取使用本地 HTTP。
+- id: web
+  config:
+    searchProvider: deepseek-search-api
+    fetchProvider: http
+
 # Your patch layer for this dsh profile, applied after every bundle layer:
 # a top-level YAML array of loader patch entries (id-targeted config
 # overrides, disables, and insert lists; `!!js` expressions allowed).
@@ -8,7 +14,7 @@
 # there (zai-coding-cn never registered). This profile has no dsh-auth, so
 # the entry-level route merges with the settings section per provider.
 #
-# 2026-09-28 起 zai-coding-cn / traex 也常驻 entry 层（同 settings.yaml 分节等值）：
+# 2026-09-28 起 zai-coding-cn 也常驻 entry 层（同 settings.yaml 分节等值）：
 # 桌面版 0.1.7-rc.2 的 settings 导入器在每次 boot/config-reload 时都会把
 # $DSH_HOME/settings.yaml 无条件改名成 .imported 并只按它的 entry 体系吸收，
 # legacy 文件随时会消失；entry 层是本 profile 自己的 patch，不受影响。
@@ -16,11 +22,36 @@
 - id: llm-pi-ai
   config:
     providers:
-      openai-codex: {}
+      # pi-ai 1.9.0 未收录 6.3 Astra；显式列表整体替换，但保留此前的内置模型。
+      openai-codex:
+        models:
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
+            api: openai-codex-responses
+            contextWindow: 272000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts:
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+          - id: gpt-6.2-sol
+          - id: gpt-6.2-astra
+          - id: gpt-6.1-terra
+          - id: gpt-6.1-sol
+          - id: gpt-6-astra
+          - id: gpt-6-sol
+          - id: gpt-6-luna
+          - id: gpt-5.6-terra
+          - id: gpt-5.6-sol
+          - id: gpt-5.6-luna
       # zai（GLM）：pi-ai 0.87.1 目录原生含 glm-5.3 系，只需 apiKeyEnv，不写 models
       #（手写 models 是整体替换，会丢目录附带的 compat 修正）。
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
+{{- if eq (.hostProfile | default "work") "work" }}
       # traex_bridge：本机 Trae→OpenAI 网关（127.0.0.1:8317，openai-responses 协议），
       # 复用 ~/.trae 授权。pi-ai 目录没有这些模型，必须整段手写；maxTokens 必须显式
       # 声明，否则落 harness 兜底 32768 长输出中途截断。
@@ -117,6 +148,7 @@
               high: high
               xhigh: xhigh
               max: max
+{{- end }}
 
 # 同上（entry 层兜底）：deepseek 官方路由只抬输出上限（384K=393216，API 实测），
 # 不写 models（内置目录已含 deepseek-flash）。
@@ -143,24 +175,6 @@
 # dsh-agent-teams 0.1.16-rc.1 曾因仅支持 Harness 0.1.2、无法安装 retired-member
 # guard 被禁用；2026-09-16 手改部署文件移除禁用，此处回填模板保持一致。
 
-- insert:
-    - id: mcp-firecrawl
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: firecrawl
-        transport: stdio
-        # 绝对路径：GUI/launchd 拉起的 dsh（com.dsh.doctor）PATH 里没有 fnm，裸 npx spawn 失败
-        command: {{ .chezmoi.homeDir }}/.local/share/fnm/aliases/default/bin/npx
-        args:
-          - -y
-          - firecrawl-mcp@3.24.0
-        env:
-          FIRECRAWL_API_URL: http://127.0.0.1:3002
-          NPM_CONFIG_CACHE: !!js process.env.HOME + '/.cache/dsh-npm'
-          # 默认 registry 未同步该包（3.24.0 起长期缺失），此 npx 子进程单独走公共 npm
-          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
-        toolCallTimeoutMs: 180000
-        failOnStartupError: false
 
 # ===== GLM Coding Plan (智谱) 官方 MCP =====
 # API Key 统一读环境变量 ZAI_CODING_CN_API_KEY（~/.config/secrets/api-keys.env 导出，

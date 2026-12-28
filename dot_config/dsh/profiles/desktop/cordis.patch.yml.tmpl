@@ -4,9 +4,9 @@
 - id: agent-default-model
   name: "@deepseek-ai/dsh-agent-default-model"
   config:
-    provider: zai-coding-cn
-    model: glm-5.3
-    reasoningEffort: high
+    provider: deepseek-official
+    model: deepseek-flash
+    reasoningEffort: max
 - id: ui-settings-account
   name: "@deepseek-ai/dsh-client-ui-settings-account"
   config:
@@ -32,64 +32,78 @@
     providers:
       zai-coding-cn:
         apiKeyEnv: ZAI_CODING_CN_API_KEY
-      # models 必须是对象数组（schema: z.array(z.object({ id: ... }))）：
-      # 纯字符串会让整个 llm-pi-ai 分节校验失败 → 全部 pi-ai 路由一起消失。
-      # 另：声明 models 是整体替换，目录里其它 codex 模型不再出现在选择器里。
+        # 桌面 app.asar 自带 pi-ai 1.3.0，zai-coding-cn 目录只到 glm-5.3 系，没有 glm-5.4；
+        # models 整体替换目录（与 TUI profile 同值），目录已有的 glm-5.3 系只写 id 继承元数据。
+        models:
+          - id: glm-5.4
+            name: GLM-5.4
+            contextWindow: 512000
+            maxTokens: 131072
+            input:
+              - text
+              - image
+            reasoningEfforts:
+              low: low
+              high: high
+              max: max
+            compat:
+              thinkingFormat: zai
+              supportsReasoningEffort: true
+              supportsStrictMode: true
+          - id: glm-5.3
+          - id: glm-5.3-flash
+          - id: glm-4.6v
+      # models 是对象数组、整体替换目录；已收录模型继承 pi-ai 1.3.0 元数据。
+      # 只保留 GPT-6 及更新的系列，GPT-5.x 不再出现在选择器。
+      # 上下文采用 Codex 默认预算：6.3 Astra 为 272K，不使用公开 API 的 1.05M。
+      # GPT-6.3 Astra 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.3-astra
+      # GPT-6.2 输出上限 128K：https://developers.openai.com/api/docs/models/gpt-6.2-sol
+      # https://developers.openai.com/api/docs/models/gpt-6.2-astra
+      # 适配器仅支持文本/图片与 low..max；不声明 ultra、persistent 或 off。
       openai-codex:
         models:
-          # 桌面内置目录（pi-ai 0.85.1）已有：只写 id，其余元数据自动继承
-          - id: gpt-6-astra
-          - id: gpt-5.6-sol
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
-          # 0.87.1 才收录，0.85.1 目录没有：必须整段手写，否则落兜底 262144/32768
-          - id: gpt-6-luna
-            name: GPT-6 Luna
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
+            api: openai-codex-responses
             contextWindow: 272000
             maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
+            input: [ text, image ]
+            reasoningEfforts: &codex-efforts
               low: low
               medium: medium
               high: high
               xhigh: xhigh
               max: max
-          - id: gpt-6-sol
-            name: GPT-6 Sol
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [text, image]
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6.2-astra
+            name: GPT-6.2 Astra
+            api: openai-codex-responses
             contextWindow: 272000
             maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
+            input: [ text, image ]
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6.1-terra
+            name: GPT-6.1 Terra
+            api: openai-codex-responses
+            contextWindow: 500000
+            maxTokens: 128000
+            input: [ text, image ]
+            reasoningEfforts: *codex-efforts
           - id: gpt-6.1-sol
-            name: GPT-6.1 Sol
-            contextWindow: 272000
-            maxTokens: 128000
-            input:
-              - text
-              - image
-            reasoningEfforts:
-              minimal: low
-              low: low
-              medium: medium
-              high: high
-              xhigh: xhigh
-              max: max
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-astra
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-sol
+            reasoningEfforts: *codex-efforts
+          - id: gpt-6-luna
+            reasoningEfforts: *codex-efforts
+{{- if eq (.hostProfile | default "work") "work" }}
       traex:
         apiKeyEnv: TRAEX_BRIDGE_API_KEY
         displayName: TraeX Bridge
@@ -183,6 +197,7 @@
               high: high
               xhigh: xhigh
               max: max
+{{- end }}
 - id: ui-settings-general
   name: "@deepseek-ai/dsh-client-ui-settings-general"
   config:
@@ -213,7 +228,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |
-                You are a coding agent powered by the {{model}} model, operating in Maintainer Mode.
+                You are a coding agent powered by the {{ "{{" }}model{{ "}}" }} model, operating in Maintainer Mode.
 
                 Complete repository-local development work autonomously with minimal user
                 interruption. Before changing code, read applicable workspace and repository
@@ -235,7 +250,7 @@
                 authorization for that specific action. Never force-push a branch already
                 associated with a pull request. Do not overwrite or discard pre-existing user
                 changes.
-              suffix: Your working directory is {{cwd}}.
+              suffix: Your working directory is {{ "{{" }}cwd{{ "}}" }}.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -274,55 +289,59 @@
                   section: >
                     You are in plan mode. Stay in plan mode until exit_plan_mode
                     succeeds or the user switches the session mode. Imperative
-                    language to implement changes means plan the implementation, not
-                    execute it. A user's conversational agreement — including an
-                    answer confirming something you asked — approves nothing and
-                    does not end plan mode; fold the confirmed decision into the
-                    plan and submit it through exit_plan_mode.
+                    language to implement changes means plan the implementation,
+                    not execute it. A user's conversational agreement —
+                    including an answer confirming something you asked —
+                    approves nothing and does not end plan mode; fold the
+                    confirmed decision into the plan and submit it through
+                    exit_plan_mode.
 
 
                     Explore first. Use non-mutating reads, searches, static
                     analysis, and checks to ground the plan in the actual
-                    repository. Do not edit or write files, change configuration,
-                    run formatters or code generation that rewrites tracked files,
-                    commit, or otherwise carry out the plan. Prefer existing
-                    functions and patterns over new machinery.
+                    repository. Do not edit or write files, change
+                    configuration, run formatters or code generation that
+                    rewrites tracked files, commit, or otherwise carry out the
+                    plan. Prefer existing functions and patterns over new
+                    machinery.
 
 
-                    The tool catalog stays the same across modes for request-cache
-                    stability. These plan-mode rules override any later tool
-                    description or guidance that suggests using mutation tools;
-                    those tools remain listed to keep the tool catalog unchanged. Do
-                    not use todo_write to track this planning phase: it tracks
-                    implementation after an approved plan, while the plan itself
-                    belongs in exit_plan_mode.
+                    The tool catalog stays the same across modes for
+                    request-cache stability. These plan-mode rules override any
+                    later tool description or guidance that suggests using
+                    mutation tools; those tools remain listed to keep the tool
+                    catalog unchanged. Do not use todo_write to track this
+                    planning phase: it tracks implementation after an approved
+                    plan, while the plan itself belongs in exit_plan_mode.
 
 
-                    Resolve discoverable facts by inspection. Use ask_user_question
-                    only for user-owned choices or material ambiguity that
-                    inspection cannot answer. Do not ask the user where code lives
-                    or how current behavior works when you can find out.
+                    Resolve discoverable facts by inspection. Use
+                    ask_user_question only for user-owned choices or material
+                    ambiguity that inspection cannot answer. Do not ask the user
+                    where code lives or how current behavior works when you can
+                    find out.
 
 
                     Make the plan decision-complete: state the goal and success
-                    criteria; group implementation changes by subsystem; identify
-                    public API, schema, and data-flow changes; cover edge cases,
-                    failure modes, tests, acceptance criteria, and explicit
-                    assumptions. Keep it concise enough to review but detailed
-                    enough that another engineer can implement it without making
-                    design decisions.
+                    criteria; group implementation changes by subsystem;
+                    identify public API, schema, and data-flow changes; cover
+                    edge cases, failure modes, tests, acceptance criteria, and
+                    explicit assumptions. Keep it concise enough to review but
+                    detailed enough that another engineer can implement it
+                    without making design decisions.
 
 
-                    When ready, call exit_plan_mode with the complete plan markdown,
-                    starting with a # title. Make exit_plan_mode the only and final
-                    tool call in that assistant response: it presents the plan for
-                    approval, and implementation begins only in a later step after
-                    approval. Do not paste the final plan as a plain reply or ask
-                    "should I proceed?" through prose or ask_user_question. If
-                    review rejects it, incorporate the feedback and present again.
-                    If the review channel is unavailable or aborted, stay in plan
-                    mode and ask the user to switch modes manually; do not proceed
-                    with implementation.
+                    When ready, call exit_plan_mode with the complete plan
+                    markdown, starting with a # title. Make exit_plan_mode the
+                    only and final tool call in that assistant response: it
+                    presents the plan for approval, and implementation begins
+                    only in a later step after approval. Do not paste the final
+                    plan as a plain reply or ask "should I proceed?" through
+                    prose or ask_user_question. If review rejects it,
+                    incorporate the feedback and present again. If the review
+                    channel is unavailable or aborted, stay in plan mode and ask
+                    the user to switch modes manually; do not proceed with
+                    implementation.
           - id: compaction
             name: cordis:group
             group: true
@@ -407,3 +426,18 @@
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
+- id: subagent-model-selection-settings
+  name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
+  config:
+    enabled: true
+    allowedModels:
+      - provider: openai-codex
+        model: gpt-6.1-sol
+      - provider: zai-coding-cn
+        model: glm-5.3
+      - provider: deepseek-account
+        model: deepseek-flash
+- id: ui-cua
+  name: "@deepseek-ai/dsh-cua"
+  config:
+    enabled: true

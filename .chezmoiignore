@@ -16,8 +16,8 @@ scripts
 .config/pihole
 {{ end }}
 {{ if ne .chezmoi.os "darwin" }}
+Library/Application Support/marquee-markdown
 .aerospace.toml
-.config/aerospace
 .config/iterm2
 .config/kitty
 .config/sioyek
@@ -72,3 +72,15 @@ scripts
 # ~/.trae is runtime state except for the explicitly managed CLI config.
 .trae/*
 !.trae/traecli.toml
+
+# Work Pi profile. Keep credentials, live sessions and installed packages local.
+{{ if or (ne (.hostProfile | default "work") "work") (ne (.machineRole | default "workstation") "workstation") }}
+.pi
+{{ end }}
+.pi/agent/auth.json
+.pi/agent/backups
+.pi/agent/sessions
+.pi/agent/models-store.json
+.pi/agent/trust.json
+.pi/agent/npm/node_modules
+.pi/agent/npm/package-lock.json
