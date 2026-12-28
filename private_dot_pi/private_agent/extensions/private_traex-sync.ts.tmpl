@@ -1,0 +1,74 @@
+import {readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync} from 'node:fs'
+import {homedir} from 'node:os'
+import {join} from 'node:path'
+import {randomUUID} from 'node:crypto'
+
+const base = 'http://127.0.0.1:8317/v1'
+const positive = n => Number.isSafeInteger(n) && n > 0
+const label = (p, name) => name.startsWith('['+p+'] ') ? name : '['+p+'] '+name
+
+export default function (pi) {
+  pi.on('session_start', async (_, ctx) => {
+    try {
+      const home = homedir()
+      const dir = join(home,'.pi','agent')
+      if (process.env.PI_CODING_AGENT_DIR && process.env.PI_CODING_AGENT_DIR !== dir) return
+      const path = join(dir,'models.json')
+      const key = readFileSync(join(home,'.traex-bridge','api-key'),'utf8').trim()
+      if (!key) return
+      const res = await fetch(base+'/models', {
+        headers: {Authorization:'Bearer '+key}, redirect:'error', signal:AbortSignal.timeout(1500)
+      })
+      if (!res.ok) return
+      const {data} = await res.json()
+      if (!Array.isArray(data) || !data.length) return
+      const seen = new Set()
+      for (const m of data) {
+        if (typeof m?.id !== 'string' || !m.id.trim() || m.id !== m.id.trim() ||
+            /[\x00-\x1f\x7f]/.test(m.id) || seen.has(m.id) ||
+            (m.context_window != null && !positive(m.context_window))) return
+        seen.add(m.id)
+      }
+      if (!lstatSync(path).isFile()) return
+      const raw = readFileSync(path,'utf8')
+      const config = JSON.parse(raw)
+      const providers = config.providers
+      const t = providers.traex
+      if (t.baseUrl !== base || !Array.isArray(t.models)) return
+      const before = JSON.stringify(config)
+      const old = new Map(t.models.map(m => [m.id,m]))
+      t.models = data.map(m => {
+        const prior = old.get(m.id)
+        const contextWindow = m.context_window ?? prior?.contextWindow ?? (m.id.endsWith('[1m]') ? 1000000 : 128000)
+        return {
+          ...prior, id:m.id, name:label('traex',prior?.name || m.id), contextWindow,
+          maxTokens: positive(m.max_tokens) ? m.max_tokens : prior?.maxTokens ?? Math.min(65536,contextWindow),
+          reasoning: m.reasoning == null ? prior?.reasoning ?? false : Boolean(m.reasoning)
+        }
+      })
+      for (const {provider:p,id,name} of ctx.modelRegistry.getAvailable()) {
+        if (!['deepseek','zai','openai-codex'].includes(p) || !name || label(p,name) === name) continue
+        const provider = providers[p] ??= {}
+        const custom = provider.models?.find(m => m.id === id)
+        if (custom) custom.name = label(p,name)
+        else {
+          const overrides = provider.modelOverrides ??= {}
+          overrides[id] = {...overrides[id],name:label(p,name)}
+        }
+      }
+      if (before !== JSON.stringify(config)) {
+        const tmp = path+'.'+randomUUID()+'.tmp'
+        try {
+          writeFileSync(tmp, JSON.stringify(config,null,2)+'\n',{mode:0o600,flag:'wx',flush:true})
+          if (readFileSync(path,'utf8') !== raw) return
+          renameSync(tmp,path)
+        } finally {
+          try { unlinkSync(tmp) } catch {}
+        }
+        await ctx.modelRegistry.refresh()
+      }
+    } catch {
+      // Never emit request details or config contents into the RPC stream.
+    }
+  })
+}

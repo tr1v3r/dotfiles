@@ -1,0 +1,3 @@
+{{- /* Encrypted with this repository's git-crypt key. Keep the payload encrypted even in an unlocked checkout. */ -}}
+{{- $src := output "sh" "-ec" `cd "$1" && git-crypt smudge < scripts/pi-models.git-crypt` "pi-models" .chezmoi.sourceDir -}}
+{{- $src | replace `{{ lookPath "jq" | default "jq" }}` (lookPath "jq" | default "jq") -}}

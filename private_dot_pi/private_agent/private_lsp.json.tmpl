@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "gopls",
+      "enabled": true,
+      "include": [
+        "**/*.go"
+      ],
+      "rootMarkers": [
+        "go.mod",
+        "go.work"
+      ],
+      "bin": "{{ lookPath "gopls" | default "gopls" }}",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".go": "go"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "typescript-language-server",
+      "enabled": true,
+      "include": [
+        "**/*.ts",
+        "**/*.tsx"
+      ],
+      "rootMarkers": [
+        "tsconfig.json",
+        "package.json"
+      ],
+      "bin": "typescript-language-server",
+      "args": [
+        "--stdio"
+      ],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".ts": "typescript",
+        ".tsx": "typescriptreact"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "pylsp",
+      "enabled": true,
+      "include": [
+        "**/*.py",
+        "**/*.pyi",
+        "**/*.pyw"
+      ],
+      "rootMarkers": [
+        "pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "requirements.txt",
+        "Pipfile",
+        ".git"
+      ],
+      "bin": "pylsp",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".py": "python",
+        ".pyi": "python",
+        ".pyw": "python"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "rust-analyzer",
+      "enabled": true,
+      "include": [
+        "**/*.rs"
+      ],
+      "rootMarkers": [
+        "Cargo.toml",
+        "rust-project.json",
+        ".git"
+      ],
+      "bin": "rust-analyzer",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".rs": "rust"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 6500
+    },
+    {
+      "id": "clangd",
+      "enabled": true,
+      "include": [
+        "**/*.cpp",
+        "**/*.cc",
+        "**/*.cxx",
+        "**/*.c++",
+        "**/*.C",
+        "**/*.h",
+        "**/*.hh",
+        "**/*.hpp",
+        "**/*.hxx",
+        "**/*.h++",
+        "**/*.H",
+        "**/*.ipp",
+        "**/*.tpp"
+      ],
+      "rootMarkers": [
+        "compile_commands.json",
+        "compile_flags.txt",
+        ".clangd",
+        "CMakeLists.txt",
+        "Makefile",
+        "meson.build",
+        ".git"
+      ],
+      "bin": "{{ lookPath "clangd" | default "clangd" }}",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".cpp": "cpp",
+        ".cc": "cpp",
+        ".cxx": "cpp",
+        ".c++": "cpp",
+        ".C": "cpp",
+        ".h": "cpp",
+        ".hh": "cpp",
+        ".hpp": "cpp",
+        ".hxx": "cpp",
+        ".h++": "cpp",
+        ".H": "cpp",
+        ".ipp": "cpp",
+        ".tpp": "cpp"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    }
+  ]
+}
